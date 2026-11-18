@@ -62,6 +62,15 @@ Priorités : fluidité, quiz d'entraînement, os et reliefs osseux précis, ergo
 - Les noms de structures finissent par `.r` / `.l` (côté droit / gauche) ; seul le côté droit est affiché.
 - Pas de réseau pour les outils de build : ne rien ajouter qui exige `npm install`.
 
+## Modèle féminin (séparé)
+- Bouton **Homme / Femme** à côté de « Systèmes » (ou Réglages → Modèle). Le choix est gardé (`CFG.sex`) et recharge la page : les deux corps ne sont jamais chargés ensemble.
+- Source : Human Reference Atlas, *3D Reference Organ Set for Female v1.5* (K. Browne, H. Schlehlein, HuBMAP, 2023), **CC BY 4.0** — citer la source. Récupéré via le dépôt « female-atlas » (format binaire propre), converti en GLB (`export/femme/f_*.glb`, KHR_mesh_quantization, pas de Draco).
+- Recalage dans le repère Z-Anatomy : échelle ×1,045 puis décalage (x +0,007, z +0,055) ; pieds à y = 0.
+- Noms : `data/catalog_f.json` (français/latin), chargé à la place de `catalog.json` en mode Femme. Pas de reliefs osseux ni de fiches muscles.
+- Systèmes (`FSYS` dans app.js) : squelette et muscles partiels (pas d'os coxaux, ni crâne, ni membres supérieurs), cardiovasculaire, nerveux, viscères, génital féminin, seins, lymphatique, peau, grossesse.
+- Données locales (favoris, scores, vignettes, vues, notes) séparées : préfixe `atlas.f.` en mode Femme.
+- Pas de vulve, clitoris ni périnée dans la source.
+
 ## À faire / idées
 - Tester sur un vrai téléphone (jamais fait) : tactile, clavier à l'écran, performance.
 - Zones osseuses délimitées à refaire à la main d'après Visible Body (l'utilisateur fournira l'appli ; aucune extraction de données ou de textures).

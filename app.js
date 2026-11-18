@@ -14,7 +14,10 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const LS={get(k,d){try{const v=localStorage.getItem('atlas.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('atlas.'+k,JSON.stringify(v))}catch{}}};
+const FEM=(()=>{try{return JSON.parse(localStorage.getItem('atlas.cfg')||'{}').sex==='f'}catch{return false}})();
+// modèle féminin : données personnelles (favoris, scores, vignettes, vues…) rangées à part ; réglages communs
+const LSK=k=>FEM&&!/^(cfg|theme|navgrid|tysnd|tylv|qm|opt)$/.test(k)?'f.'+k:k;
+const LS={get(k,d){try{const v=localStorage.getItem('atlas.'+LSK(k));return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('atlas.'+LSK(k),JSON.stringify(v))}catch{}}};
 
 // ------------------------------------------------------------------ réglages
 const MOBILE=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
@@ -22,7 +25,7 @@ const DEF={shadows:!MOBILE,shadowStrength:.65,ground:true,detail:MOBILE?0:1,expo
  pin:1,halo:1,labels:!MOBILE,ghost:.07,tips:true,pqmode:'pins',pqlvl:'guide',latin:true,english:false,sex:'m'};
 const CFG=Object.assign({},DEF,LS.get('cfg',{}));
 // ------------------------------------------------------------------ morphologie féminine (déformation du modèle de base)
-const SEX='m',SCL=1;
+const SEX=FEM?'f':'m',SCL=1; // 'm' : Z-Anatomy ; 'f' : modèle féminin séparé (Human Reference Atlas)
 const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 function warpF(v){const y=v.y,ax=Math.abs(v.x);let fx=1;
   fx+=.075*sm(.68,.84,y)*(1-sm(1.0,1.1,y))*(1-sm(.16,.20,ax));   // bassin plus large
@@ -39,7 +42,7 @@ function warpMesh(o,name){
     warpF(v).applyMatrix4(I);P.setXYZ(i,v.x,v.y,v.z)}
   P.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()}
 // ------------------------------------------------------------------ systèmes
-const SYS=[
+const MSYS=[
  {id:'squelette',label:'Squelette',files:['squelette.glb','sesamoides_main.glb'],color:0xe6d9bd,rough:.66},
  {id:'articulations',label:'Articulations et ligaments',files:['articulations.glb'],color:0xa9c2ab,rough:.6},
  {id:'muscles',label:'Muscles',files:['muscles_seuls.glb'],extra:{Fascia:'fascias.glb',Bursa:'bourses.glb'},color:0xa9463e,rough:.46},
@@ -50,10 +53,25 @@ const SYS=[
  {id:'regions',label:'Peau et régions',files:['regions.glb'],color:0xd8a98b,rough:.6},
  {id:'insertions',label:'Insertions musculaires',files:['insertions.glb'],color:0xe0504a,rough:.6,internal:true},
 ];
+const FD='femme/';
+const FSYS=[ // modèle féminin : Human Reference Atlas, 3D Reference Organ Set for Female v1.5 (Browne & Schlehlein, HuBMAP), CC BY 4.0
+ {id:'squelette',label:'Squelette (partiel)',files:[FD+'f_squelette.glb'],color:0xe6d9bd,rough:.66},
+ {id:'articulations',label:'Articulations et ligaments',files:[FD+'f_articulations.glb'],color:0xa9c2ab,rough:.6},
+ {id:'muscles',label:'Muscles (partiel)',files:[FD+'f_muscles.glb'],color:0xa9463e,rough:.46},
+ {id:'vaisseaux',label:'Cardiovasculaire',files:[FD+'f_vaisseaux.glb'],color:0xd9534f,rough:.36},
+ {id:'nerfs',label:'Nerveux et organes des sens',files:[FD+'f_nerfs.glb'],color:0xead25c,rough:.5},
+ {id:'visceres',label:'Viscères',files:[FD+'f_visceres.glb'],color:0xc98a7a,rough:.38},
+ {id:'feminin',label:'Génital féminin',files:[FD+'f_feminin.glb'],color:0xd98a8a,rough:.42},
+ {id:'seins',label:'Seins',files:[FD+'f_seins.glb'],color:0xf0c0a8,rough:.5},
+ {id:'lymphatique',label:'Lymphatique',files:[FD+'f_lymphatique.glb'],color:0x9ad68f,rough:.5},
+ {id:'regions',label:'Peau',files:[FD+'f_regions.glb'],color:0xd8a98b,rough:.6},
+ {id:'grossesse',label:'Grossesse (placenta)',files:[FD+'f_grossesse.glb'],color:0xc98080,rough:.45},
+];
+const SYS=SEX==='f'?FSYS:MSYS;
 SYS.forEach(s=>{s.on=false;s.state='';s.parts=[];s.promise=null});
 
 const SYSID=Object.fromEntries(SYS.map(s=>[s.id,s]));
-const SHORT={articulations:'Articulations',vaisseaux:'Vaisseaux',nerfs:'Nerfs',feminin:'Génital féminin',regions:'Peau et régions'};
+const SHORT={seins:'Seins',grossesse:'Grossesse',articulations:'Articulations',vaisseaux:'Vaisseaux',nerfs:'Nerfs',feminin:'Génital féminin',regions:SEX==='f'?'Peau':'Peau et régions'};
 const TYPE={Bone:'Os',Cartilage:'Cartilage',Teeth:'Dent','Teeth-roots':'Racine dentaire',Suture:'Suture',Tendon:'Tendon',Fascia:'Fascia',Ligament:'Ligament',
  'Articular capsule':'Capsule articulaire',Bursa:'Bourse synoviale',Fat:'Corps adipeux',Artery:'Artère',Vein:'Veine','Pulmonary artery':'Artère pulmonaire',
  'Pulmonary vein':'Veine pulmonaire',Gland:'Glande',Mucosa:'Muqueuse',Nerve:'Nerf',Nucleus:'Noyau','White matter':'Substance blanche'};
@@ -77,13 +95,15 @@ const scene=new THREE.Scene();
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
 const camera=new THREE.PerspectiveCamera(30,1,.01,60);camera.position.set(0,1,4.6);scene.add(camera);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const sun=new THREE.DirectionalLight(0xfff3e2,1),sun2=new THREE.DirectionalLight(0xfff3e2,1);scene.add(sun,sun.target,sun2,sun2.target);
+const sun=new THREE.DirectionalLight(0xfff3e2,1.05),sun2=new THREE.DirectionalLight(0xa5d8ff,.65);scene.add(sun,sun.target,sun2,sun2.target);
 sun.shadow.mapSize.setScalar(MOBILE?1024:2048);
 const ground=new THREE.Mesh(new THREE.CircleGeometry(1.3,48),new THREE.ShadowMaterial({opacity:.28}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.visible=false;scene.add(ground);
-const _l=new THREE.Vector3();
+const _l=new THREE.Vector3(),_l2=new THREE.Vector3();
 function updateLight(still){
   const t=controls.target,d=camera.position.distanceTo(t);_l.set(-.5,.72,.62).applyQuaternion(camera.quaternion).normalize();
-  for(const L of[sun,sun2]){L.position.copy(t).addScaledVector(_l,3);L.target.position.copy(t);L.target.updateMatrixWorld()}
+  sun.position.copy(t).addScaledVector(_l,3);sun.target.position.copy(t);sun.target.updateMatrixWorld();
+  _l2.set(.6,.35,-.75).applyQuaternion(camera.quaternion).normalize();
+  sun2.position.copy(t).addScaledVector(_l2,3);sun2.target.position.copy(t);sun2.target.updateMatrixWorld();
   if(!sun.castShadow||!still)return;
   const r=THREE.MathUtils.clamp(d*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*1.8,.03,1.4),c=sun.shadow.camera;
   c.left=-r;c.right=r;c.top=r;c.bottom=-r;c.near=.4;c.far=5.6;c.updateProjectionMatrix();sun.shadow.normalBias=r*.0035;sun.shadow.bias=-r*.0005}
@@ -260,7 +280,7 @@ function ingest(gltf,s){
     if(!o.isMesh)return;
     const owner=o.userData.name!==undefined?o:o.parent,name=owner&&owner.userData.name;
     const mn=(o.material&&o.material.name)||'';
-    if(!name||mn==='Text'||(SEX==='f'&&(MALE.test(name)||(s.id==='feminin'&&FEMOLD.test(name))))){o.visible=false;return}
+    if(!name||mn==='Text'){o.visible=false;return}
     let p=owners.get(owner);
     if(!p){const [base,side]=splitName(name),nm=CAT.names[name];
       p={id:parts.length,name,base,side,sys:s,mat:mn.replace(/-\d+$/,''),meshes:[],fr:nm?nm[0]:'',la:nm?nm[1]:'',en:base,hidden:false,ghost:false,lmOn:false,flash:0,box:null};
@@ -275,7 +295,6 @@ function ingest(gltf,s){
     if(mat.userData.kind===3){mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2}
     mat.onBeforeCompile=surfCompile;mat.customProgramCacheKey=surfKey;o.castShadow=o.receiveShadow=true;
     if(s.id==='insertions'){mat.polygonOffset=true;mat.polygonOffsetFactor=-3;mat.polygonOffsetUnits=-3}
-    if(SEX==='f')warpMesh(o,name);
     mat.userData.base=base;o.material=mat;o.userData.part=p;p.meshes.push(o);o.matrixAutoUpdate=false});
   // hiérarchie aplatie : dans les modèles, certains maillages sont enfants d'autres (ex. artère radiale sous l'artère brachiale) ; masquer le parent masquait les enfants
   const ms=[];root.traverse(o=>{if(o.isMesh&&o.parent!==root)ms.push(o)});for(const m of ms)root.attach(m);
@@ -346,7 +365,7 @@ function pickParts(){
   return null}
 let down=null,hovRaf=0,lastMove=null;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('dragstart',e=>{if(e.target.tagName==='IMG'||e.target===canvas)e.preventDefault()});addEventListener('selectstart',e=>{const t=e.target.nodeType===3?e.target.parentElement:e.target;if(!t||!t.closest||!t.closest('input,textarea,#desc,.note'))e.preventDefault()});
-canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button};$('#results').classList.remove('on')});
+canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button};$('#results').classList.remove('on');if(innerWidth<=820&&!$('#left').classList.contains('closed'))leftOpen(false)});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const d=Math.hypot(e.clientX-down.x,e.clientY-down.y),b=down.b;down=null;if(d<5&&b===0)onClick(e)});
 canvas.addEventListener('pointermove',e=>{lastMove=e;if(e.buttons||moving)return;if(!hovRaf)hovRaf=requestAnimationFrame(()=>{hovRaf=0;onHover(lastMove)})});
 canvas.addEventListener('pointerleave',()=>{if(PQ.on&&PQ.mode==='hover')pqHover(-1);else setHover(null);setLmHover(-1);hideTip()});
@@ -388,7 +407,7 @@ function select(p,fly){
   const o=S.sel;if(o===p){if(fly&&p)focusSel();card();return}
   if(p&&LM.bone&&LM.bone!==p)closeLm();
   if(INS.owner&&INS.owner!==p&&!(p&&p.ins))closeIns();
-  S.sel=p;if(o)apply(o);if(p)apply(p);card();markTree();if(fly&&p)focusSel()}
+  S.sel=p;if(o)apply(o);if(p)apply(p);card();markTree();if(fly&&p)focusSel();if(p&&innerWidth<=820&&!$('#left').classList.contains('closed'))leftOpen(false)}
 function focusSel(){const p=S.sel;if(!p)return;pbox(p);flyTo(p.exOff?p.center.clone().add(p.exOff):p.center,Math.max(p.radius*1.25,.035))}
 function visibleBox(){const b=new THREE.Box3();for(const p of parts)if(p.sys.on&&!p.hidden&&!p.ghost)b.union(pbox(p));return b}
 function fitAll(dir,ms){const b=visibleBox();if(b.isEmpty())return;flyTo(b.getCenter(new THREE.Vector3()),b.getSize(new THREE.Vector3()).length()/2,dir,ms)}
@@ -482,7 +501,7 @@ function layoutLabels(){
 // ------------------------------------------------------------------ insertions musculaires
 const INS={owner:null,parts:[]};
 async function openIns(p){
-  const s=SYSID.insertions;try{await loadSys(s)}catch{return}s.on=true;closeIns(true);exOff();
+  const s=SYSID.insertions;if(!s)return;try{await loadSys(s)}catch{return}s.on=true;closeIns(true);exOff();
   let found=[];
   if(p.sys.id==='squelette'){
     boneGeo(p);if(!p.hashG){const c=.004,H=new Map(),W=p.W;for(let i=0;i<W.length;i+=3){const k=Math.floor(W[i]/c)+'_'+Math.floor(W[i+1]/c)+'_'+Math.floor(W[i+2]/c);let a=H.get(k);if(!a)H.set(k,a=[]);a.push(i)}p.hashG=H}
@@ -833,7 +852,7 @@ $('#exRad').oninput=e=>{EX.R=+e.target.value/100;if(EX.on){exCollect(true);exUI(
 $('#disBtn').onclick=()=>{if(!Q.on)setDis(!DIS)};
 
 // ------------------------------------------------------------------ panneau de réglages
-const ROWS=[['h','Affichage'],['tog','shadows','Ombres portées'],['rng','shadowStrength','Intensité des ombres',.2,.95,.05],['tog','ground','Ombre au sol'],
+const ROWS=[['h','Modèle'],['seg','sex','Corps',[['m','Homme'],['f','Femme']]],['h','Affichage'],['tog','shadows','Ombres portées'],['rng','shadowStrength','Intensité des ombres',.2,.95,.05],['tog','ground','Ombre au sol'],
  ['seg','detail','Relief des surfaces',[[0,'Aucun'],[1,'Léger'],[2,'Marqué']]],['rng','exposure','Luminosité',.6,1.7,.05],['seg','quality','Netteté',[['eco','Éco'],['auto','Auto'],['max','Max']]],
  ['rng','fov','Perspective',14,60,1],
  ['h','Navigation'],['rng','zoom','Vitesse du zoom',.3,4,.1],['rng','rotate','Vitesse de rotation',.3,2.5,.1],['tog','invertZoom','Inverser le sens du zoom'],['tog','inertia','Inertie des mouvements'],
@@ -842,6 +861,7 @@ const ROWS=[['h','Affichage'],['tog','shadows','Ombres portées'],['rng','shadow
  ['h','Noms'],['tog','latin','Noms latins'],['tog','english','Noms anglais'],
  ['h','Divers'],['rng','ghost','Opacité des structures estompées',.02,.35,.01],['tog','tips','Nom au survol de la souris']];
 function applyCfg(k){
+  if((k==='sex'||k==='*')&&(CFG.sex==='f'?'f':'m')!==SEX){LS.set('cfg',CFG);location.reload();return}
   renderer.toneMappingExposure=CFG.exposure;
   const st=CFG.shadows?CFG.shadowStrength:0;sun.castShadow=CFG.shadows;sun.intensity=1.5*st;sun2.intensity=1.5*(1-st);ground.visible=CFG.shadows&&CFG.ground&&ground.userData.ready===true;
   controls.rotateSpeed=.9*CFG.rotate;controls.enableDamping=CFG.inertia;
@@ -1119,7 +1139,7 @@ function thRun(){const job=thQ.shift();if(!job){thBusy=false;return}const [key,p
     for(const L of[sun,sun2]){L.position.copy(c).add(new THREE.Vector3(-.5,.72,.62).applyQuaternion(thCam.quaternion).multiplyScalar(3));L.target.position.copy(c);L.target.updateMatrixWorld();L.updateMatrixWorld()}
     renderer.setRenderTarget(thRT);renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,thCam);const px=new Uint8Array(N*N*4);renderer.readRenderTargetPixels(thRT,0,0,N,N,px);renderer.setRenderTarget(null);
     pinG.visible=pv;capG.visible=cv;ground.visible=gv;renderer.clippingPlanes=cl;for(let i=0;i<sv.length;i+=5){const m=sv[i];m.visible=sv[i+1];m.material.transparent=sv[i+2];m.material.opacity=sv[i+3];m.material.depthWrite=sv[i+4]}
-    const cvs=document.createElement('canvas');cvs.width=cvs.height=N;const x=cvs.getContext('2d'),im=x.createImageData(N,N);for(let y=0;y<N;y++)im.data.set(px.subarray((N-1-y)*N*4,(N-y)*N*4),y*N*4);x.putImageData(im,0,0);TH.set(key,cvs.toDataURL());if(/^[a-z]+\|(tc|tr|ms|mi)$/.test(key)){THS[key]=TH.get(key);LS.set('th7',THS)}invalidate()}
+    const cvs=document.createElement('canvas');cvs.width=cvs.height=N;const x=cvs.getContext('2d'),im=x.createImageData(N,N);for(let y=0;y<N;y++)im.data.set(px.subarray((N-1-y)*N*4,(N-y)*N*4),y*N*4);x.putImageData(im,0,0);TH.set(key,cvs.toDataURL());if(/^[a-z]+\|(tc|tr|ms|mi)$|^v\|/.test(key)){THS[key]=TH.get(key);LS.set('th7',THS)}invalidate()}
   if(TH.has(key)&&img.isConnected)img.src=TH.get(key);setTimeout(thRun,12)}
 // pages
 const scCls=b=>b===undefined?'nw':b>=80?'ok':b>=50?'mid':'ko';
@@ -1139,7 +1159,7 @@ function navRender(){const pg=NAV.stack[NAV.stack.length-1],el=$('#nav');if(!pg)
   $$('#navTabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===NAV.mode));$('#navGrid').textContent=NAV.grid?'☰':'▦';
   NAV.cards.forEach((c,i)=>{const im=$(`#navBody [data-th="${i}"]`);if(TH.has(c.k))im.src=TH.get(c.k);else if(c.ps&&c.ps.length)thumb(c.k,c.ps,im,c.ctx,c.gh);else if(c.sys){im.classList.add('ld');bgLoad(c.sys)}else im.classList.add('noth')})}
 let bgChain=Promise.resolve();const bgSeen=new Set();
-function bgLoad(s){if(bgSeen.has(s))return;bgSeen.add(s);bgChain=bgChain.then(()=>loadSys(s)).then(()=>{if(NAV.on&&NAV.stack.length===1){NAV.stack[0]=pageHome();navRender()}}).catch(()=>{})}
+function bgLoad(s){if(bgSeen.has(s))return;bgSeen.add(s);bgChain=bgChain.then(()=>loadSys(s)).then(()=>{if(NAV.on){if(NAV.stack[0])NAV.stack[0]=pageHome();if(NAV.stack.length===1)navRender()}}).catch(()=>{})}
 function navOpen(mode){if(Q.on||PQ.on)return;if(mode)NAV.mode=mode;NAV.on=true;NAV.q='';$('#navSearch').value='';$('#nav').classList.add('on');NAV.stack=[];navPush(pageHome())}
 function navPush(pg){const cur=NAV.stack[NAV.stack.length-1];if(cur)cur.sc=$('#navBody').scrollTop;NAV.stack.push(pg);navRender()}
 function navBack(){NAV.stack.pop();NAV.q='';$('#navSearch').value='';navRender()}
@@ -1231,7 +1251,7 @@ function pqSkip(){if(!PQ.started||!PQ.queue.length)return;const w=PQ.queue.shift
 function pqErrs(){const d=PQ.def,ix=[...PQ.errs];if(!ix.length)return;
   pqStart(d.bone?Object.assign({},d,{id:d.id+'|err',title:d.title+' · erreurs',lm:ix.map(i=>PQ.items[i].li)}):Object.assign({},d,{id:d.id+'|err',title:d.title+' · erreurs',parts:ix.map(i=>PQ.items[i].part)}))}
 // pastilles cachées derrière une structure : atténuées et non cliquables
-function pqUpdatePins(){if(!PQ.on||!PQ.pins.length)return;const pl=pickList(),k=.02*CFG.pin*THREE.MathUtils.clamp(camera.aspect*1.1,.6,1);
+function pqUpdatePins(){if(!PQ.on||!PQ.pins.length)return;const pl=pickList(),k=(.02*(MOBILE?1.22:1))*CFG.pin*THREE.MathUtils.clamp(camera.aspect*1.1,.6,1);
   for(const sp of PQ.pins){_v.copy(sp.position).sub(camera.position);const d=_v.length();occRc.set(camera.position,_v.normalize());occRc.far=Math.max(0,d-.0015);occRc.firstHitOnly=true;
     const occ=occRc.intersectObjects(pl,false).length>0;sp.userData.occ=occ;sp.material.opacity=occ?.28:1;sp.scale.setScalar(k*(occ?.72:sp.userData.done?.85:1))}}
 function pqQuit(toNav){pqClear();PQ.on=INPQ=false;document.body.classList.remove('inpq');$('#pq').classList.remove('on');parts.forEach(p=>p.flash=0);if(PQ.snap)restore(PQ.snap);
@@ -1249,6 +1269,8 @@ $('#navSearch').oninput=e=>{NAV.q=e.target.value;navRender()};$('#navSearch').ad
 $$('#navTabs button').forEach(b=>b.onclick=()=>{NAV.mode=b.dataset.m;const d=NAV.stack.length;NAV.stack=[];navPush(pageHome())});
 // ------------------------------------------------------------------ démarrage
 SYS.forEach(sysRow);
+$$('#sexSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.sex===SEX);b.onclick=()=>{if(b.dataset.sex!==SEX)setCfg('sex',b.dataset.sex)}});
+if(SEX==='f'){const o=$('#optList');if(o)o.style.display='none'}
 $('#curv button').onclick=()=>{setCurv();toast('Filtre de la vue retiré : les systèmes ajoutés s\'affichent en entier')};
 $$('#optList button').forEach(b=>{const k=b.dataset.opt;b.classList.toggle('on',!!OPT[k]);b.onclick=()=>{if(Q.on)return;OPT[k]=!OPT[k];LS.set('opt',OPT);b.classList.toggle('on',OPT[k]);
   loadExtra(k).then(()=>{for(const p of parts)if(p.mat===k||p.optKey===k||p.optNeg===k){p.hidden=defHidden(p);apply(p)}buildTree()})}});
@@ -1260,12 +1282,12 @@ function disableOpt(k){OPT[k]=false;LS.set('opt',OPT);const b=$(`#optList [data-
 async function enableOpt(k){if(OPT[k])return;OPT[k]=true;LS.set('opt',OPT);const b=$(`#optList [data-opt="${k}"]`);if(b)b.classList.add('on');await loadExtra(k);for(const p of parts)if(p.mat===k||p.optKey===k||p.optNeg===k){p.hidden=defHidden(p);apply(p)}}
 if(innerWidth<900)leftOpen(false);
 (async()=>{
-  try{CAT=await (await fetch('data/catalog.json?v='+VER)).json()}catch(e){$('#splashMsg').className='err';$('#splashMsg').textContent="Données introuvables (data/catalog.json). Lance l'appli avec « Lancer l'atlas.command ».";return}
-  if(SEX==='f')for(const k in CAT.landmarks)for(const L of CAT.landmarks[k]){_wv.set(L.p[0],L.p[1],L.p[2]);warpF(_wv);L.p=[_wv.x,_wv.y,_wv.z]}
+  try{CAT=await (await fetch((SEX==='f'?'data/catalog_f.json':'data/catalog.json')+'?v='+VER)).json()}catch(e){$('#splashMsg').className='err';$('#splashMsg').textContent="Données introuvables (data/catalog.json). Lance l'appli avec « Lancer l'atlas.command ».";return}
   indexCatalog();viewsPane();requestAnimationFrame(loop);
   fetch('data/muscles.json?v='+VER).then(r=>r.json()).then(d=>{MUS=d;if(S.sel)card()}).catch(()=>{});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   try{await setSys(SYSID.squelette,true)}catch{}
+  if(SEX==='f')try{await setSys(SYSID.feminin,true)}catch{}
   if(SYSID.squelette.state!=='ready'){$('#splashMsg').className='err';$('#splashMsg').textContent="Modèle introuvable : le dossier « export » doit se trouver à côté du dossier « atlas ».";return}
   if(!innerWidth||!innerHeight)await new Promise(r=>{const f=()=>{if(innerWidth&&innerHeight){removeEventListener('resize',f);r()}};addEventListener('resize',f)});resize();
   const b=visibleBox(),c=b.getCenter(new THREE.Vector3());controls.target.copy(c);camera.position.set(c.x,c.y,c.z+b.getSize(new THREE.Vector3()).length()/2/Math.sin(THREE.MathUtils.degToRad(15))*1.18/Math.min(1,camera.aspect*.8));
