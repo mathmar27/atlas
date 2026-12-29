@@ -45,6 +45,15 @@ Priorités : fluidité, quiz d'entraînement, os et reliefs osseux précis, ergo
 | 974 | navigateur Atlas / Quiz (pages par région, groupes anatomiques `GRP`, vignettes) et quiz « Désigner » (`pqStart`) |
 | 1275 | quiz « Écrire le nom » : scène dédiée (`tyStart`, `tyFrame`), sons, clavier à l'écran |
 
+## Version de décembre 2026 (v103)
+- **Rendu par lots** (`BAT`, `batBuild`, `batSet`) : les structures pleines sont fusionnées par système, matière et hauteur ; couleur et visibilité sont lues dans une texture (`uPT`). Les maillages individuels restent dans `p.meshes` (pointage, coupe, éclaté, transparence, reliefs). Toute modification d'aspect doit passer par `apply(p)`. `setBat(false)` pendant la coupe et l'éclaté.
+- **Modèles allégés** (tolérance 0,1 mm) : 10 M → 3,9 M de triangles. Originaux dans l'historique git (avant ce commit).
+- **Peau** (`regions.glb`) : maillage soudé et subdivisé, côté gauche = miroir du droit, attribut `_skin` par sommet (rougeur, occlusion, veines, lèvres/aréoles) lu dans `surfCompile`. La face interne (`Skin-in`) n'est dessinée qu'en coupe ou si une région est masquée. Yeux inclus (`Eye of face`).
+- **Lymphatique** (`vaisseaux_lymphatiques.glb`) : tracé recalculé par `outils/gen.py` (chemins le long des veines et artères du modèle, sous la peau, hors des os). C'est un schéma cohérent, pas une donnée d'imagerie : les noms de drainage suivent l'anatomie classique, le trajet exact est indicatif.
+- **Interface** : `#layers` (couches), `#orient` (orientation), `#mnav` (barre du bas sur téléphone), une ligne par structure avec boutons G/D. Styles v2 à la fin du CSS.
+- Cadrage : `VO` décale la caméra pour centrer le modèle dans l'espace libre entre les panneaux.
+- `outils/` : scripts Python/Node ayant produit la peau, le lymphatique et l'allègement (non chargés par l'appli).
+
 ## Fonctions déjà en place (ne pas refaire)
 - Noms français / latins / anglais (réglages), fiches muscles propres, coupe avec surfaces colorées, éclatement local progressif.
 - Onglets **Atlas** et **Quiz** dans le menu de gauche, modelés sur Anatomy Learning. **Atlas** = zones (épaule, coude, poignet, hanche, genou, cheville, régions, appareils, « Mes vues »), puis accès « par système ».
@@ -75,7 +84,6 @@ Priorités : fluidité, quiz d'entraînement, os et reliefs osseux précis, ergo
 - Tester sur un vrai téléphone (jamais fait) : tactile, clavier à l'écran, performance.
 - Zones osseuses délimitées à refaire à la main d'après Visible Body (l'utilisateur fournira l'appli ; aucune extraction de données ou de textures).
 - Descriptions précises de chaque structure, meilleures textures peau et cheveux, vignettes contextuelles (muscles voisins) pour les quiz.
-- Système lymphatique : fait à la main, imprécis — ne pas y toucher sauf demande.
 
 ## Règles de collaboration
 - Une modification précise à la fois ; renvoyer la fonction complète modifiée.
