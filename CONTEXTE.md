@@ -29,36 +29,52 @@ Priorités : fluidité, quiz d'entraînement, os et reliefs osseux précis, ergo
 ## Carte de `app.js` (repères `// ---- …`)
 | Ligne ≈ | Section |
 |---|---|
-| 19 | réglages (`CFG`, `DEF`, valeurs par défaut) |
-| 41 | systèmes (`SYS`, `SYSID`) et chargement paresseux |
-| 72 | scène : renderer, lumières, boucle `loop()`, `invalidate()`, résolution dynamique `lowRes()` |
-| 138 | données : `ingest()`, `parts`, noms, options (fascias, bourses…) |
-| 328 | pointage (`pick`) |
-| 376 | sélection, visibilité, annulation (`select`, `snap`/`restore`, `CURV` = filtre de la vue active) |
-| 401 | reliefs osseux (pastilles numérotées, halos colorés) |
-| 482 | insertions musculaires · 502 carte · 522 fiches muscles |
-| 689 | coupe (plans de section + bouchons stencil colorés par structure) |
-| 757 | vue éclatée locale et progressive |
-| 786 | vues par région / articulation (`VIEWS`, `applyView`) |
-| 835 | panneau de réglages (`ROWS`) |
-| 870 | ancien quiz (modes fiche/clic) |
-| 974 | navigateur Atlas / Quiz (pages par région, groupes anatomiques `GRP`, vignettes) et quiz « Désigner » (`pqStart`) |
-| 1275 | quiz « Écrire le nom » : scène dédiée (`tyStart`, `tyFrame`), sons, clavier à l'écran |
+| 23 | réglages |
+| 28 | morphologie féminine (déformation du modèle de base) |
+| 45 | systèmes |
+| 91 | scène |
+| 162 | données |
+| 420 | pointage |
+| 468 | sélection, visibilité, annulation |
+| 500 | reliefs osseux |
+| 581 | insertions musculaires |
+| 601 | carte |
+| 731 | liste et recherche |
+| 782 | systèmes : un seul contrôle, de la surface à la profondeur ; la cible à droite de chaque ligne affiche le syst |
+| 793 | barre d'outils |
+| 874 | vue éclatée (locale, progressive) et dissection |
+| 903 | vues par région, articulation et appareil |
+| 952 | panneau de réglages |
+| 988 | apprentissage : une seule mémoire pour tous les quiz |
+| 1193 | planches : noms reliés aux structures visibles, ou planche muette pour s'interroger |
+| 1231 | navigateur (Atlas / Quiz) et quiz à pastilles |
+| 1576 | démarrage |
+| 1603 | quiz « Écrire le nom » (scène dédiée, légère) |
+
+## Apprentissage (v104)
+- **Une seule mémoire** pour tous les quiz : `MEM[clé]=[niveau 0-6, échéance, vues, justes, dernière, oublis]` (localStorage `atlas.srs`). Clés : `système|nom anglais`, `lm|os|relief`, `fi|muscle|champ` (1 origine, 2 terminaison, 3 innervation, 4 action). Toute réponse passe par `learn(clé, juste, {hard, conf})`. Intervalles `IV` : 1, 3, 7, 16, 35, 90 jours, raccourcis si `PROG.exam` est défini.
+- Autres données : `atlas.log` (activité par jour), `atlas.susp` (hors programme), `atlas.conf` (confusions a>b), `atlas.prog` (programme).
+- **Séances** : `dailyStart` (révision du jour), `studyStart(clés,{mode})`, `sesStart`. Question choisie par `modeFor` selon le niveau : reconnaître / désigner → désigner / écrire → écrire. Une nouveauté est montrée (`show`) puis redemandée 2 questions plus loin ; une erreur revient 3 questions plus loin.
+- Correction écrite : `judge` (accents et petites fautes tolérés, jamais un autre mot existant : abducteur ≠ adducteur).
+- Pages (`navPush`) : `pageHome`, `pageProg`, `pageSerie`, `pageTable` (colonnes à cacher), `pageZone`. Une page peut avoir `secs:[{html:()=>…}]`, `on(action)` pour `data-act`, `tap(e)`.
+- **Légendes** (`LEG`, `legSet`, `legCompute`) : lancer de rayons sur une grille pour ne nommer que ce qui est visible ; `LEG.mute` = planche muette.
+- Nerf ↔ muscles : table `NVL` (expressions sur le texte d'innervation de `data/muscles.json`), `linkNerve`.
+- Systèmes : un seul contrôle (`sysRow`, `soloSys`) ; `preload` charge les autres systèmes pendant les temps morts, sur ordinateur seulement.
 
 ## Version de décembre 2026 (v103)
 - **Rendu par lots** (`BAT`, `batBuild`, `batSet`) : les structures pleines sont fusionnées par système, matière et hauteur ; couleur et visibilité sont lues dans une texture (`uPT`). Les maillages individuels restent dans `p.meshes` (pointage, coupe, éclaté, transparence, reliefs). Toute modification d'aspect doit passer par `apply(p)`. `setBat(false)` pendant la coupe et l'éclaté.
 - **Modèles allégés** (tolérance 0,1 mm) : 10 M → 3,9 M de triangles. Originaux dans l'historique git (avant ce commit).
 - **Peau** (`regions.glb`) : maillage soudé et subdivisé, côté gauche = miroir du droit, attribut `_skin` par sommet (rougeur, occlusion, veines, lèvres/aréoles) lu dans `surfCompile`. La face interne (`Skin-in`) n'est dessinée qu'en coupe ou si une région est masquée. Yeux inclus (`Eye of face`).
 - **Lymphatique** (`vaisseaux_lymphatiques.glb`) : tracé recalculé par `outils/gen.py` (chemins le long des veines et artères du modèle, sous la peau, hors des os). C'est un schéma cohérent, pas une donnée d'imagerie : les noms de drainage suivent l'anatomie classique, le trajet exact est indicatif.
-- **Interface** : `#layers` (couches), `#orient` (orientation), `#mnav` (barre du bas sur téléphone), une ligne par structure avec boutons G/D. Styles v2 à la fin du CSS.
+- **Interface** : `#orient` (orientation), `#mnav` (barre du bas sur téléphone), une ligne par structure avec boutons G/D. Styles v2 à la fin du CSS.
 - Cadrage : `VO` décale la caméra pour centrer le modèle dans l'espace libre entre les panneaux.
 - `outils/` : scripts Python/Node ayant produit la peau, le lymphatique et l'allègement (non chargés par l'appli).
 
 ## Fonctions déjà en place (ne pas refaire)
 - Noms français / latins / anglais (réglages), fiches muscles propres, coupe avec surfaces colorées, éclatement local progressif.
-- Onglets **Atlas** et **Quiz** dans le menu de gauche, modelés sur Anatomy Learning. **Atlas** = zones (épaule, coude, poignet, hanche, genou, cheville, régions, appareils, « Mes vues »), puis accès « par système ».
+- Onglets **Atlas** (zones → page de zone, puis par système) et **Quiz** (révision du jour, programme, points faibles, séries).
 - Quand une vue est active (ex. Épaule) et qu'on ajoute « Muscles », seuls les muscles de la zone s'affichent (bandeau « Vue : … » pour retirer le filtre).
-- Quiz « Désigner » : pastilles ou survol de la structure (réglage). Quiz « Écrire le nom » : mode séparé (choix « Mode » en haut de la page Quiz), fond clair, modèle fantôme, cible en bleu (artères en rouge), carrousel avant/après, sons de clavier, 3 niveaux d'aide.
+- Quiz « Désigner » (pastilles ou survol) et « Écrire le nom » (lettre par lettre, fond clair, artères en rouge) : lancés depuis la page d'une série ; ils alimentent aussi la mémoire.
 - Un seul membre affiché (le droit), couleurs par famille d'os, lazy-loading des fascias, bourses, cerveau profond, segments du foie.
 - Reliefs osseux : cliquer dans le vide ferme le menu mais garde les pastilles affichées (Échap les ferme).
 - Hors-ligne (service worker).

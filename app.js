@@ -72,7 +72,7 @@ const SYS=SEX==='f'?FSYS:MSYS;
 SYS.forEach(s=>{s.on=false;s.state='';s.parts=[];s.promise=null});
 
 const SYSID=Object.fromEntries(SYS.map(s=>[s.id,s]));
-const SHORT={seins:'Seins',grossesse:'Grossesse',articulations:'Articulations',vaisseaux:'Vaisseaux',nerfs:'Nerfs',feminin:'Génital féminin',regions:SEX==='f'?'Peau':'Peau et régions'};
+const SHORT={seins:'Seins',grossesse:'Grossesse',articulations:'Articulations',vaisseaux:'Vaisseaux',nerfs:'Nerfs',feminin:'Génital féminin',regions:'Peau'};
 const TYPE={Bone:'Os',Cartilage:'Cartilage',Teeth:'Dent','Teeth-roots':'Racine dentaire',Suture:'Suture',Tendon:'Tendon',Fascia:'Fascia',Ligament:'Ligament',
  'Articular capsule':'Capsule articulaire',Bursa:'Bourse synoviale',Fat:'Corps adipeux',Artery:'Artère',Vein:'Veine','Pulmonary artery':'Artère pulmonaire',
  'Pulmonary vein':'Veine pulmonaire',Gland:'Glande',Mucosa:'Muqueuse',Nerve:'Nerf',Nucleus:'Noyau','White matter':'Substance blanche'};
@@ -157,7 +157,7 @@ function loop(t){
   if(!dirty){lastT=t;return}
   if(moving){if(t-lastT>34)slow++;else slow=Math.max(0,slow-1);if(slow>6){if(curDpr>1){curDpr=1;renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight,false)}slow=0}}
   if(clip.on&&capsDirty)rebuildCaps();
-  lastT=t;dirty=false;const still=!moving&&!tw&&t-lastZoom>200;updateLight(still);if(batV)batSync();if(BAT.on)batLod();if(still&&CFG.shadows&&shD){renderer.shadowMap.needsUpdate=true;shD=false}updatePins();pqUpdatePins();renderer.render(scene,camera);layoutLabels()}
+  lastT=t;dirty=false;const still=!moving&&!tw&&t-lastZoom>200;updateLight(still);if(batV)batSync();if(BAT.on)batLod();if(still&&CFG.shadows&&shD){renderer.shadowMap.needsUpdate=true;shD=false}updatePins();pqUpdatePins();renderer.render(scene,camera);layoutLabels();legTick()}
 
 // ------------------------------------------------------------------ données
 let CAT={names:{},landmarks:{}};
@@ -344,12 +344,13 @@ const title=p=>p.ins?(p.ins.type==='o'?'Origine — ':'Terminaison — ')+(p.fr|
 const sideFr=p=>p.side==='r'?'droite':p.side==='l'?'gauche':'';
 function pbox(p){if(!p.box){p.box=new THREE.Box3();for(const m of p.meshes){if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();p.box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld))}p.center=p.box.getCenter(new THREE.Vector3());p.radius=p.box.getSize(new THREE.Vector3()).length()/2}return p.box}
 const GOLD=new THREE.Color(0xffa41f),GREEN=new THREE.Color(0x4fd47f),RED=new THREE.Color(0xf0604e),HOVC=new THREE.Color(0x63c8ff),TYC=new THREE.Color(0x3d8bff);let INPQ=false;
-function apply(p){
+function apply(p){visV++;
   const vis=p.sys.on&&!p.hidden&&!(p.decor&&SYSID.nerfs&&SYSID.nerfs.on),sel=(p===S.sel||S.multi.has(p))&&!p.lmOn,hov=p===S.hov;
   for(const m of p.meshes){const v1=vis&&(!m.userData.inner||clip.on||skinCut()),inB=BAT.on&&m.userData.bi!==undefined&&!p.ghost&&!p.lmOn;if(m.userData.vv!==(v1?p.ghost?2:1:0)){m.userData.vv=v1?p.ghost?2:1:0;shD=true}m.visible=v1&&!inB;const mt=m.material;
     if(mt.transparent!==p.ghost){mt.transparent=p.ghost;mt.depthWrite=!p.ghost;mt.needsUpdate=true}
-    mt.opacity=p.ghost?(p.cg?(p.sys.id==='squelette'?.2:.1):CFG.ghost):1;m.renderOrder=p.ghost?5:0;m.castShadow=!p.ghost;
+    mt.opacity=p.ghost?(p.cg===2?.3:p.cg?(p.sys.id==='squelette'?.2:.1):CFG.ghost):1;m.renderOrder=p.ghost?5:0;m.castShadow=!p.ghost;
     if(p.flash){mt.color.copy(p.flash>0?GREEN:RED);mt.emissive.copy(mt.color).multiplyScalar(.25)}
+    else if(sel&&Q.on&&p.sys.id==='nerfs'){mt.color.copy(TYC);mt.emissive.setRGB(.04,.12,.35)}
     else if(sel){mt.color.copy(mt.userData.base).lerp(GOLD,.82);mt.emissive.setRGB(.26,.13,.0)}
     else if(p.pqT){mt.color.copy(mt.userData.base).lerp(TYC,.8);mt.emissive.setRGB(.03,.08,.2)}
     else{mt.color.copy(mt.userData.base);if(p.pqDone)mt.color.lerp(GREEN,.55);if(hov&&INPQ){mt.color.lerp(HOVC,.5);mt.emissive.setRGB(.03,.07,.1)}else if(hov)mt.emissive.setRGB(.06,.085,.08);else mt.emissive.setRGB(0,0,0)}
@@ -399,7 +400,7 @@ function loadSys(s){
     s.xl=s.xl||{};const files=s.files.concat(Object.keys(s.extra||{}).filter(k=>OPT[k]).map(k=>(s.xl[k]=1,s.extra[k])));
     const prog=files.map(()=>0);
     try{
-      const gl=await Promise.all(files.map((f,i)=>new Promise((res,rej)=>gltfL.load(EXPORT+encodeURI(f),res,e=>{if(e.total){prog[i]=e.loaded/e.total;s.prog=prog.reduce((a,b)=>a+b,0)/prog.length;sysRow(s);setLoader(s.prog*.95)}},rej))));
+      const gl=await Promise.all(files.map((f,i)=>new Promise((res,rej)=>gltfL.load(EXPORT+encodeURI(f),res,e=>{if(e.total){prog[i]=e.loaded/e.total;s.prog=prog.reduce((a,b)=>a+b,0)/prog.length;sysRow(s);if(!s.quiet)setLoader(s.prog*.95)}},rej))));
       gl.forEach(g=>ingest(g,s));if(!s.internal){await new Promise(r=>setTimeout(r));batBuild(s.parts)}s.state='ready';s.parts.forEach(apply);indexSys(s);
     }catch(e){s.state='';s.promise=null;toast('Impossible de charger « '+s.label+' »');throw e}
     finally{loading--;setLoader(1);sysRow(s)}
@@ -445,15 +446,15 @@ canvas.addEventListener('dblclick',e=>{const h=pick(e,false);if(h&&h.part&&!Q.on
 function setHover(p){if(S.hov===p)return;const o=S.hov;S.hov=p;if(o)apply(o);if(p)apply(p)}
 function onHover(e){
   const h=pick(e);canvas.style.cursor=h?(DIS?'crosshair':'pointer'):'';if(PQ.on){hideTip();if(PQ.mode==='hover')pqHover(h&&PQ.started?h.pq:-1);return}
-  if(h&&h.lm!==undefined){setHover(null);setLmHover(h.lm);if(!Q.on||Q.answered){const L=LM.list[h.lm];showTip(e,L.fr||L.en,LA(L.la))}else hideTip();return}
+  if(h&&h.lm!==undefined){setHover(null);setLmHover(h.lm);if(!Q.on&&!(LEG.mute&&CFG.labels)){const L=LM.list[h.lm];showTip(e,L.fr||L.en,LA(L.la))}else hideTip();return}
   setLmHover(-1);
-  if(Q.on&&(Q.mode==='lmname'||Q.mode==='lmfind')){setHover(null);hideTip();return}
+  if(Q.on&&(Q.mode||'').startsWith('lm')){setHover(null);hideTip();return}
   setHover(h?h.part:null);
-  if(h&&!Q.on&&CFG.tips)showTip(e,title(h.part)+(h.part.side?' · '+sideFr(h.part):''),LA(h.part.la));else hideTip()}
+  if(h&&!Q.on&&CFG.tips&&!(LEG.on&&LEG.mute))showTip(e,title(h.part)+(h.part.side?' · '+sideFr(h.part):''),LA(h.part.la));else hideTip()}
 function onClick(e){
   const h=pick(e);
   if(PQ.on){pqClick(h);return}
-  if(Q.on){quizClick(h);return}
+  if(Q.on){quizClick(h,e);return}
   if(h&&h.lm!==undefined){if(!S.sel&&LM.bone)select(LM.bone);selectLm(h.lm,true);return}
   if((e.shiftKey||e.metaKey||e.ctrlKey||MULTI)&&h&&h.part){toggleMulti(h.part);return}
   if((EX.on||EX.arm)&&h&&h.part&&h.point){exClick(h);select(h.part);return}
@@ -529,12 +530,12 @@ function openLm(p,quiz=false){
   for(const L of LM.list){let dn=1e9;for(const M of LM.list)if(M!==L)dn=Math.min(dn,M.s.distanceTo(L.s));L.r=Math.min(rmax,Math.max(.004,dn*.6))}
   for(const L of LM.list){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:pinTex(L.css,L.i+1),depthTest:false,depthWrite:false,sizeAttenuation:false,transparent:true}));
     sp.position.copy(L.s).addScaledVector(L.n,.0012);sp.renderOrder=20;sp.userData.i=L.i;sp.scale.setScalar(.02);pinG.add(sp);LM.pins.push(sp);
-    const el=document.createElement('div');el.className='lab';el.style.setProperty('--c',L.css);el.textContent=L.fr||L.en;el.style.display='none';
-    el.onclick=()=>{if(!Q.on)selectLm(L.i,true)};el.onmouseenter=()=>setLmHover(L.i);el.onmouseleave=()=>setLmHover(-1);$('#hud').appendChild(el);L.el=el;L.w=0;
+    const el=document.createElement('div');el.className='lab';el.style.setProperty('--c',L.css);el.innerHTML='<span>'+esc(L.fr||L.en)+'</span>';el.style.display='none';
+    el.onclick=()=>{if(!Q.on)legTap(el,lmKey(p,L.i),()=>selectLm(L.i,true))};el.onmouseenter=()=>setLmHover(L.i);el.onmouseleave=()=>setLmHover(-1);$('#hud').appendChild(el);L.el=el;L.w=0;
     const ln=document.createElementNS('http://www.w3.org/2000/svg','line');ln.setAttribute('stroke',L.css);ln.style.display='none';$('#hudSvg').appendChild(ln);L.ln=ln}
   LM.list.forEach((L,k)=>{if(k<64){LMU.uLmP.value[k].copy(L.s);LMU.uLmN.value[k].copy(L.n);LMU.uLmC.value[k].set(L.col.r,L.col.g,L.col.b);LMU.uLmR.value[k]=L.r}});LMU.uLmCount.value=Math.min(64,LM.list.length);
   for(const m of p.meshes){m.material.userData.halo=true;m.material.needsUpdate=true}
-  p.lmOn=true;document.body.classList.add('haslm');paintLm();apply(p)}
+  p.lmOn=true;document.body.classList.add('haslm');paintLm();apply(p);if(!quiz){if(LEG.on)legSet(false);legUI()}}
 const V64=()=>Array.from({length:64},()=>new THREE.Vector3());
 const LMU={uLmCount:{value:0},uLmSel:{value:-1},uLmK:{value:1},uLmP:{value:V64()},uLmN:{value:V64()},uLmC:{value:V64()},uLmR:{value:new Float32Array(64)}};
 function paintLm(){LMU.uLmSel.value=LM.sel;LMU.uLmK.value=CFG.halo;invalidate()}
@@ -543,7 +544,7 @@ function closeLm(){
   for(const s of LM.pins){pinG.remove(s);s.material.map.dispose();s.material.dispose()}
   for(const L of LM.list){L.el.remove();L.ln.remove()}
   for(const m of p.meshes){m.material.userData.halo=false;m.material.needsUpdate=true}
-  p.lmOn=false;document.body.classList.remove('haslm');LM.bone=null;LM.list=[];LM.pins=[];LM.sel=LM.hov=-1;apply(p)}
+  p.lmOn=false;document.body.classList.remove('haslm');LM.bone=null;LM.list=[];LM.pins=[];LM.sel=LM.hov=-1;apply(p);legUI()}
 function selectLm(i,fly){
   if(!LM.bone)return;LM.sel=i===LM.sel&&!fly?-1:i;paintLm();
   $$('#cardBody .lm').forEach(b=>b.classList.toggle('sel',+b.dataset.lm===LM.sel));if(!Q.on)showDesc();
@@ -557,7 +558,7 @@ function updatePins(){
     if(vis){_v.copy(L.s).sub(camera.position);const d=_v.length();occRc.set(camera.position,_v.normalize());occRc.far=d-.0012;occRc.firstHitOnly=true;vis=occRc.intersectObjects(LM.bone.meshes,false).length===0}
     sp.visible=vis;
     const sel=L.i===LM.sel,hov=L.i===LM.hov;sp.scale.setScalar((sel?.031:hov?.025:.019)*CFG.pin*THREE.MathUtils.clamp(camera.aspect*1.1,.6,1));
-    sp.material.opacity=(LM.sel>=0&&!sel&&!hov)?(LM.quiz&&Q.mode==='lmname'?.28:.6):1;sp.renderOrder=sel?22:hov?21:20}}
+    sp.material.opacity=(LM.sel>=0&&!sel&&!hov)?(LM.quiz&&Q.mode!=='lmfind'?.28:.6):1;sp.renderOrder=sel?22:hov?21:20}}
 function layoutLabels(){
   if(!LM.bone)return;const w=innerWidth,h=innerHeight,p=LM.bone;
   const all=S.labels&&!Q.on,pts=[];
@@ -600,8 +601,8 @@ function closeIns(silent){const o=INS.owner;for(const q of INS.parts){q.hidden=t
 // ------------------------------------------------------------------ carte
 const notes=LS.get('notes',{});
 function sheetOffset(){const el=$('#card'),w=innerWidth,h=innerHeight,nar=w<=820,qz=$('#qz');if(document.body.classList.contains('inquiz')!==Q.on)document.body.classList.toggle('inquiz',Q.on);
-  const L=!nar&&!$('#left').classList.contains('closed')&&!document.body.classList.contains('inpq')?328:0,R=!nar&&el.classList.contains('on')?330:0;VO.tx=(R-L)/2;VO.free=Math.max(.35,(w-L-R)/w);
-  VO.ty=nar&&Q.on&&!Q.done?-Math.round(qz.offsetHeight*.45):nar&&el.classList.contains('on')?Math.round(el.offsetHeight*.45)+24:nar?24:0;invalidate()}
+  const L=!nar&&!$('#left').classList.contains('closed')&&!document.body.classList.contains('inpq')&&!Q.on?328:0,R=!nar&&el.classList.contains('on')?330:0;VO.tx=(R-L)/2;VO.free=Math.max(.35,(w-L-R)/w);
+  VO.ty=Q.on?-Math.round(qz.offsetHeight*(nar?.45:.4)):nar&&el.classList.contains('on')?Math.round(el.offsetHeight*.45)+24:nar?24:0;invalidate()}
 function toggleMulti(p){
   if(S.sel){const o=S.sel;if(LM.bone)closeLm();if(INS.owner)closeIns(true);S.sel=null;if(!o.ins)S.multi.add(o);apply(o)}
   if(p.ins)return;if(S.multi.has(p))S.multi.delete(p);else S.multi.add(p);apply(p);card();markTree()}
@@ -620,7 +621,7 @@ function multiAct(b){const a=[...S.multi];
   else if(m==='fav'){for(const q of a)FAV[pkey(q)]=title(q);LS.set('fav',FAV);buildTree();toast(a.length+' structures ajoutées aux favoris')}}
 // ---- fiches muscles (données intégrées : data/muscles.json)
 let MUS=[];const FLD=[['Origine',1],['Terminaison',2],['Innervation',3],['Action',4]];
-function ficheOf(p){if(p.sys.id!=='muscles'||!MUS.length)return null;if(p._fi!==undefined)return p._fi;const nb=' '+norm(p.ins?p.ins.muscle:p.base)+' ';let best=null;for(const m of MUS)if(nb.includes(' '+m[0]+' ')&&(!best||m[0].length>best[0].length))best=m;return p._fi=best}
+function ficheOf(p){if(p.sys.id!=='muscles'||!MUS.length)return null;if(p._fi!==undefined)return p._fi;if(!p.ins&&/fascia\b|bursa|sheath|retinac|septum|tendon of/i.test(p.base))return p._fi=null;const nb=' '+norm(p.ins?p.ins.muscle:p.base)+' ';let best=null;for(const m of MUS)if(nb.includes(' '+m[0]+' ')&&(!best||m[0].length>best[0].length))best=m;return p._fi=best}
 function card(){
   if(S.multi.size&&!Q.on){multiCard();return}
   const p=S.sel,el=$('#card');if(!p||Q.on){el.classList.remove('on');sheetOffset();return}
@@ -628,13 +629,14 @@ function card(){
   const type=FUNC[p.mat]?'':TYPE[p.mat]||'';
   $('#cardHead').innerHTML=`<button class="x" data-a="close" title="Fermer (Échap)">×</button><button class="star ${FAV[key]?'on':''}" data-a="fav" title="Favori : à réviser (S)">★</button><h1>${esc(title(p))}</h1>${LA(p.la)?`<div class="la">${esc(p.la)}</div>`:''}${CFG.english&&p.en!==p.fr?`<div class="en">${esc(p.en)}</div>`:''}
    <div class="chips">${p.sys.internal?'':`<button class="chip" data-chip="sys" title="Afficher uniquement ce système">${esc(p.sys.label)}</button>`}${p.side?`<button class="chip" data-chip="side" title="Afficher uniquement ce côté du corps">Côté <b>${p.side==='r'?'droit':'gauche'}</b></button>`:''}${type?`<button class="chip" data-chip="type" title="Afficher uniquement les structures de ce type">${esc(type)}</button>`:''}${FUNC[p.mat]?`<button class="chip" data-chip="type" title="Afficher uniquement ce groupe musculaire">Groupe <b>${esc(FUNC[p.mat])}</b></button>`:''}</div>`;
-  const anyGhost=parts.some(q=>q.ghost&&q!==p);
+  if(!p.ins&&seen(key)){const ch=$('#cardHead .chips');ch.insertAdjacentHTML('beforeend',`<span class="chip mem">${dot(key)}${LVN[stOf(key)]} · ${whenTxt(key)}</span>`)}
+  const nvm=p.sys.id==='nerfs'?musOfNerve(p):[];const anyGhost=parts.some(q=>q.ghost&&q!==p);
   let h=`<div class="acts"><div class="quick"><button data-a="iso" title="Isoler (I)"><svg viewBox="0 0 24 24"><path d='M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4'/><circle cx='12' cy='12' r='3'/></svg>Isoler</button><button data-a="hide" title="Masquer (H)"><svg viewBox="0 0 24 24"><path d='m3 3 18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.5 6.6A16 16 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.6-1.2'/></svg>Masquer</button>
     <button data-a="ghost" class="${anyGhost?'on':''}" title="Rendre les autres structures transparentes (G)"><svg viewBox="0 0 24 24"><circle cx='9' cy='12' r='6'/><path d='M15 6.3a6 6 0 0 1 0 11.4' stroke-dasharray='2 3'/></svg>Estomper</button><button data-a="focus" title="Centrer (F)"><svg viewBox="0 0 24 24"><circle cx='12' cy='12' r='7'/><path d='M12 2v4M12 18v4M2 12h4M18 12h4'/></svg>Centrer</button></div>
     ${lm?`<button class="wide ${LM.bone===p?'on':''}" data-a="lm">Reliefs osseux · ${lm.length}<kbd>R</kbd></button>`:''}
     ${bone&&!p.ins?`<button class="wide ${INS.owner===p?'on':''}" data-a="ins">Insertions musculaires sur cet os</button>`:''}
     ${p.sys.id==='muscles'&&FUNC[p.mat]?`<button class="wide ${INS.owner===p?'on':''}" data-a="ins">Origines et terminaisons</button>`:''}
-    </div>${(f=>f?`<h3>Fiche muscle</h3><dl class="facts">${FLD.map(x=>`<dt>${x[0]}</dt><dd>${esc(f[x[1]])}</dd>`).join('')}</dl>`:'')(ficheOf(p))}<div id="desc"></div>`;
+    </div>${nvm.length?`<h3>Muscles innervés · ${nvm.length}</h3><div class="chipsW">${nvm.map((m,i)=>`<button data-nvm="${i}">${esc(musFr(m))}</button>`).join('')}</div><button class="wide nvb" data-nva="1">Les allumer en 3D</button>`:''}${(f=>f?`<h3>Fiche muscle</h3><dl class="facts">${FLD.map(x=>`<dt>${x[0]}</dt><dd>${esc(f[x[1]])}${x[1]===3&&SYSID.nerfs&&nvOf(f).length?`<button class="lk" data-nvf="1">Voir le nerf</button>`:''}</dd>`).join('')}</dl>`:'')(p.ins?null:ficheOf(p))}<div id="desc"></div>`;
   if(LM.bone===p){h+=`<h3>Reliefs</h3>`+LM.list.map(L=>`<button class="lm ${L.i===LM.sel?'sel':''}" data-lm="${L.i}" style="--c:${L.css}"><i>${L.i+1}</i><span>${esc(L.fr||L.en)}${LA(L.la)?`<small>${esc(L.la)}</small>`:''}</span></button>`).join('')
     +`<div class="note">La pastille est placée au point exact du modèle Z-Anatomy. Le halo coloré autour indique seulement la zone voisine : son étendue est indicative.</div>`}
   else if(bone&&!lm&&!p.ins)h+=`<div class="note">Les reliefs ne sont pas détaillés pour cet os dans le modèle. Os détaillés : fémur, tibia, fibula, os coxal, humérus, radius, ulna, scapula, sacrum, sphénoïde, occipital, frontal, atlas, axis, vertèbres types (C4, T8, L3), 6ᵉ côte, sternum.</div>`;
@@ -645,6 +647,7 @@ function card(){
     else h+=`<div class="note">Surfaces d'origine en <b style="color:#e0504a">rouge</b> (${o.length}), de terminaison en <b style="color:#3f86e8">bleu</b> (${e.length}). Le muscle est estompé pour les laisser voir.</div>`}
   h+=`<h3>Mes notes</h3><textarea id="notes" placeholder="Innervation, vascularisation, moyen mnémotechnique…">${esc(notes[key]||'')}</textarea>`;
   $('#cardBody').innerHTML=h;
+  {const c=$('#cardBody'),en=norm(p.base);$$('#cardBody [data-nvm]').forEach(b=>b.onclick=()=>openMus(nvm[+b.dataset.nvm]));const a=c.querySelector('[data-nva]'),f=c.querySelector('[data-nvf]');if(a)a.onclick=()=>linkNerve(en,nvm);if(f)f.onclick=()=>{const m=ficheOf(p),l=nvOf(m);linkNerve(l[l.length-1],[m])}}
   $('#notes').oninput=e=>{if(e.target.value.trim())notes[key]=e.target.value;else delete notes[key];LS.set('notes',notes)};
   showDesc();sheetOffset()}
 // ---- favoris, filtres rapides, navigation
@@ -731,9 +734,9 @@ function indexCatalog(){IDXC=[];for(const n in CAT.names){const v=CAT.names[n],s
 function sysRow(s){
   if(s.internal)return;let b=$('#sys-'+s.id);
   if(!b){b=document.createElement('button');b.id='sys-'+s.id;b.className='sys';b.style.setProperty('--c','#'+new THREE.Color(s.color).getHexString());
-    b.innerHTML='<i></i><span></span><em></em><div class="bar"></div>';b.querySelector('span').textContent=SHORT[s.id]||s.label;b.title=s.label;b.onclick=()=>{if(s.state!=='loading'&&!Q.on)setSys(s,!s.on)};$('#sysList').appendChild(b)}
-  b.classList.toggle('on',s.on);b.querySelector('em').textContent=s.state==='loading'?Math.round((s.prog||0)*100)+' %':'';
-  b.querySelector('.bar').style.width=s.state==='loading'?(s.prog||0)*100+'%':'0'}
+    b.innerHTML='<i></i><span></span><em></em><u class="solo" title="Afficher seul, avec le squelette"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/></svg></u><div class="bar"></div>';b.querySelector('span').textContent=SHORT[s.id]||s.label;b.title=s.label;b.onclick=e=>{if(Q.on)return;s.quiet=false;if(e.target.closest('.solo')){soloSys(s);return}if(s.state==='loading'&&s.want)return;s.want=true;setSys(s,!s.on).then(()=>{s.want=false})};$('#sysList').appendChild(b)}
+  b.classList.toggle('on',s.on);const ld=s.state==='loading'&&!s.quiet;b.querySelector('em').textContent=ld?Math.round((s.prog||0)*100)+' %':'';
+  b.querySelector('.bar').style.width=ld?(s.prog||0)*100+'%':'0'}
 function indexSys(s){
   if(s.internal)return;
   for(const p of s.parts)IDX.push({t:norm(p.fr+' '+p.la+' '+p.en),p});
@@ -747,7 +750,7 @@ function buildTree(){
     h+=`<div class="grp ${op?'open':''}" data-g="fav"><button>★ Favoris<em>${fk.length}</em></button><div class="items">${rows}</div></div>`}
   for(const s of SYS){if(s.internal||!s.on)continue;const op=openGrp.has(s.id);
     h+=`<div class="grp ${op?'open':''}" data-g="${s.id}"><button>${esc(s.label)}<em>${s.parts.length}</em></button><div class="items">${op?items(s):''}</div></div>`}
-  t.innerHTML=h||'<div class="note">Choisis une couche ou un système ci-dessus.</div>';markTree();layMark()}
+  t.innerHTML=h||'<div class="note">Choisis un système ci-dessus.</div>';markTree()}
 const itemRow=p=>`<button class="it ${p.hidden?'hid':''}" data-id="${p.id}"><span>${esc(title(p))}</span>${CAT.landmarks[p.name]?`<span class="badge">${CAT.landmarks[p.name].length}</span>`:''}${p.side?`<small>${p.side==='r'?'D':'G'}</small>`:''}</button>`;
 const items=s=>{const m=new Map();for(const p of s.parts){if(p.decor||/^\?/.test(p.base))continue;const k=title(p)+'|'+p.base;if(!m.has(k))m.set(k,[]);m.get(k).push(p)}
   return[...m.values()].map(a=>{const p=a.find(q=>q.side==='r')||a[0],lm=CAT.landmarks[p.name];return`<div class="it ${a.every(q=>q.hidden)?'hid':''}" role="button" tabindex="0" data-id="${p.id}" data-ids=" ${a.map(q=>q.id).join(' ')} "><span>${esc(title(p))}</span>${lm?`<span class="badge" title="${lm.length} reliefs">${lm.length}</span>`:''}${a.length>1?a.slice().sort((x,y)=>x.side<y.side?-1:1).map(q=>`<i class="sd" data-sid="${q.id}" title="Côté ${q.side==='r'?'droit':'gauche'}">${q.side==='r'?'D':'G'}</i>`).join(''):p.side?`<small>${p.side==='r'?'D':'G'}</small>`:''}</div>`}).join('')};
@@ -776,24 +779,24 @@ $('#search').addEventListener('keydown',e=>{const n=resList.length;if(e.key==='A
   else if(e.key==='Enter')goResult(resCur);else if(e.key==='Escape'){e.target.value='';doSearch();e.target.blur()}e.stopPropagation()});
 $('#results').addEventListener('click',e=>{const b=e.target.closest('.res');if(b)goResult(+b.dataset.i)});
 
-// ------------------------------------------------------------------ couches du corps : de la peau à l'os en un geste
-const LAYERS=[['Peau',['regions']],['Muscles',['muscles','squelette','articulations']],['Vaisseaux',['vaisseaux','lymphatique','squelette']],['Nerfs',['nerfs','squelette']],['Organes',['visceres','feminin','vaisseaux']],['Os',['squelette']]].map(([n,a])=>[n,a.filter(i=>SYSID[i])]);
-let layBusy=0;
-async function setLayer(i){if(Q.on||PQ.on)return;const tok=++layBusy,ids=LAYERS[i][1];layMark(i);try{for(const id of ids)await loadSys(SYSID[id])}catch{return}if(tok!==layBusy)return;
-  pushUndo();exOff();if(LM.bone)closeLm();if(INS.owner)closeIns(true);if(S.sel&&!ids.includes(S.sel.sys.id))select(null);
-  SYS.forEach(s=>{if(!s.internal)s.on=ids.includes(s.id)});for(const p of parts){p.ghost=false;if(p.sys.on)p.hidden=defHidden(p)||!!(CURV&&!CURV.f(p))}openGrp.clear();openGrp.add(ids[0]);applyAll();SYS.forEach(sysRow);buildTree();card();
-  if(!S.sel&&camera.position.distanceTo(controls.target)>2){const b=visibleBox();let out=false;for(let k=0;k<8;k++){_v.set(k&1?b.max.x:b.min.x,k&2?b.max.y:b.min.y,k&4?b.max.z:b.min.z).project(camera);if(Math.abs(_v.y)>1.02)out=true}if(out)fitAll()}}
-function layMark(f){const on=SYS.filter(s=>s.on&&!s.internal).map(s=>s.id).sort().join(),k=f!==undefined?f:LAYERS.findIndex(l=>l[1].slice().sort().join()===on);$$('#layers button').forEach((b,i)=>b.classList.toggle('on',i===k));$('#layers').style.setProperty('--k',k);$('#layers').classList.toggle('none',k<0)}
-$('#layers').innerHTML='<u></u>'+LAYERS.map((l,i)=>`<button data-l="${i}"><i></i><span>${l[0]}</span></button>`).join('');$('#layers').style.setProperty('--n',LAYERS.length);
-$('#layers').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)setLayer(+b.dataset.l)});
-$('#layers').addEventListener('pointermove',e=>{if(!e.buttons)return;const b=document.elementFromPoint(e.clientX,e.clientY),l=b&&b.closest&&b.closest('#layers [data-l]');if(l&&!l.classList.contains('on'))setLayer(+l.dataset.l)});
+// ------------------------------------------------------------------ systèmes : un seul contrôle, de la surface à la profondeur ; la cible à droite de chaque ligne affiche le système seul
+const SYORD=['regions','muscles','vaisseaux','nerfs','lymphatique','visceres','feminin','seins','grossesse','articulations','squelette'];
+async function soloSys(s){if(Q.on||PQ.on)return;try{await loadSys(s);if(s.id!=='squelette')await loadSys(SYSID.squelette)}catch{return}
+  const on=['squelette','regions'].includes(s.id)?[s.id]:[s.id,'squelette'];pushUndo();exOff();if(LM.bone)closeLm();if(INS.owner)closeIns(true);if(S.sel&&!on.includes(S.sel.sys.id))select(null);
+  SYS.forEach(x=>{if(!x.internal)x.on=on.includes(x.id)});for(const p of parts){p.ghost=false;if(p.sys.on)p.hidden=defHidden(p)||!!(CURV&&!CURV.f(p))}openGrp.clear();openGrp.add(s.id);applyAll();SYS.forEach(sysRow);buildTree();card()}
+// préchargement : les autres systèmes sont préparés un par un pendant les temps morts (ordinateur seulement)
+let lastAct=0;for(const ev of['pointerdown','pointermove','wheel','keydown'])addEventListener(ev,()=>{lastAct=performance.now()},{passive:true,capture:true});
+async function preload(){if(MOBILE||(navigator.connection&&navigator.connection.saveData))return;const wait=ms=>new Promise(r=>setTimeout(r,ms));await wait(1200);
+  for(const id of['muscles','articulations','vaisseaux','nerfs','visceres','lymphatique','regions','feminin','seins','grossesse']){const s=SYSID[id];if(!s||s.promise)continue;
+    while(Q.on||PQ.on||TY.on||moving||tw||loading||document.hidden||performance.now()-lastAct<700)await wait(250);if(s.promise)continue;s.quiet=true;try{await loadSys(s)}catch{return}s.quiet=false;await wait(150)}
+  if(NAV.on&&NAV.stack.length===1){NAV.stack[0]=pageHome();navRender(true)}}
 // ------------------------------------------------------------------ barre d'outils
 $('#orient').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d==='fit')fitAll();else viewDir(b.dataset.d)});
 $('#mnav').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=b.dataset.n;if(n==='tools'){document.body.classList.toggle('tools');sheetOffset();return}document.body.classList.remove('tools');if(n==='explore'){leftOpen($('#left').classList.contains('closed'))}else{leftOpen(false);navOpen(n)}});
 const DIRS={ant:[0,0,1],post:[0,0,-1],d:[-1,0,0],g:[1,0,0],sup:[0,1,.0001]};
 function viewDir(v){const d=new THREE.Vector3(...DIRS[v]);if(S.sel&&!S.sel.hidden){pbox(S.sel);const iso=parts.filter(q=>q.sys.on&&!q.hidden&&!q.ghost).length<4;if(iso){flyTo(S.sel.center,S.sel.radius*1.2,d);return}}fitAll(d)}
 $('#undo').onclick=undo;$('#redo').onclick=redo;$('#multiBtn').onclick=()=>{MULTI=!MULTI;$('#multiBtn').classList.toggle('on',MULTI);if(MULTI)toast('Sélection multiple : chaque clic ajoute ou retire une structure');else if(S.multi.size<2&&S.multi.size){const q=[...S.multi][0];select(q)}};$('#showAll').onclick=showAll;
-$('#labBtn').onclick=()=>{setCfg('labels',!CFG.labels)};
+$('#labBtn').onclick=()=>{if(LM.bone)setCfg('labels',!CFG.labels);else legSet(!LEG.on)};
 function setClip(on){
   clip.on=on;$('#clipPop').classList.toggle('on',on);$('#clipBtn').classList.toggle('on',on);
   if(on){clip.box=visibleBox();if(clip.box.isEmpty())clip.box.set(new THREE.Vector3(-1,0,-1),new THREE.Vector3(1,1.8,1));updClip()}
@@ -931,14 +934,14 @@ async function applyView(V){
   pushUndo();exOff();closeLm();if(INS.owner)closeIns(true);select(null);
   let c=null;if(v.sph){const b=parts.find(p=>p.name===v.sph[0]);pbox(b);c=new THREE.Vector3((b.box.min.x+b.box.max.x)/2,(v.sph[1]?b.box.max.y-.02:b.box.min.y)+(v.sph[3]||0),(b.box.min.z+b.box.max.z)/2+(v.sph[4]||0))}
   SYS.forEach(s=>{if(!s.internal)s.on=all.includes(s.id)});
-  const zone=p=>{pbox(p);if(c&&p.sys.id==='muscles'&&EXM.test(p.name))return false;return c?(p.box.distanceToPoint(c)<v.sph[2]*.5||p.center.distanceTo(c)<v.sph[2]):v.box?(p.center.y>=v.box[0]*SCL&&p.center.y<=v.box[1]*SCL&&(!v.ax||Math.abs(p.center.x)<v.ax)):v.re.test(p.name)};
+  const zone=p=>{pbox(p);if(c&&p.sys.id==='muscles'&&EXM.test(p.name))return false;return c?nearPt(p,c,v.sph[2]*.62):v.box?(p.center.y>=v.box[0]*SCL&&p.center.y<=v.box[1]*SCL&&(!v.ax||Math.abs(p.center.x)<v.ax)):v.re.test(p.name)};
   for(const p of parts){p.ghost=false;if(p.ins){p.hidden=true;continue}if(!p.sys.on)continue;pbox(p);
     if(v.ctx&&p.sys.id==='squelette'&&!ids.includes('squelette')){p.hidden=false;p.ghost=true;continue}
     p.hidden=!zone(p)||defHidden(p)}
   setCurv(V[0],v.re?boxPred(parts.filter(p=>p.sys.on&&!p.hidden&&!p.ghost),.02):zone);
   applyAll();SYS.forEach(sysRow);buildTree();
   const b=new THREE.Box3();for(const p of parts)if(p.sys.on&&!p.hidden&&!p.ghost)b.union(c?p.box.clone().intersect(new THREE.Box3().setFromCenterAndSize(c,new THREE.Vector3(1,1,1).multiplyScalar(v.sph[2]*2.4))):p.box);
-  if(!b.isEmpty())flyTo(b.getCenter(new THREE.Vector3()),b.getSize(new THREE.Vector3()).length()/2,new THREE.Vector3(...(v.dir||[0,0,1])),700);
+  if(!b.isEmpty())flyTo(b.getCenter(new THREE.Vector3()),b.getSize(new THREE.Vector3()).length()/2*(v.wide||1),new THREE.Vector3(...(v.dir||[0,0,1])),700);
   if(innerWidth<=820)leftOpen(false);toast('Vue : '+V[0]+' — « Tout afficher » (A) pour revenir')}
 function setDis(on,silent){DIS=on;$('#disBtn').classList.toggle('on',on);canvas.style.cursor='';if(on&&!silent)toast('Dissection : chaque clic retire une structure. Annuler (Z) la remet.')}
 $('#exBtn').onclick=()=>{if(EX.on||EX.arm)setExplode(false);else if(S.sel&&!S.sel.ins)explodeAround();else setExplode(true)};$('#exClose').onclick=()=>setExplode(false);
@@ -966,8 +969,8 @@ function applyCfg(k){shD=true;if(k==='detail'||k==='shadows'||k==='*')for(const 
   SURF.uDetail.value=[0,.7,1.5][CFG.detail]||0;
   if(k==='detail'||k==='shadows'||k==='*')for(const p of parts)for(const m of p.meshes)m.material.needsUpdate=true;
   if(k==='ghost'||k==='*')for(const p of parts)if(p.ghost)apply(p);
-  if(k==='latin'||k==='english'){card();if($('#pane-quiz').classList.contains('on'))quizPane()}
-  S.labels=CFG.labels;$('#labBtn').classList.toggle('on',CFG.labels);LMU.uLmK.value=CFG.halo;invalidate()}
+  if(k==='latin'||k==='english')card();
+  S.labels=CFG.labels;if(booted)legUI();LMU.uLmK.value=CFG.halo;invalidate()}
 function setCfg(k,v){CFG[k]=v;LS.set('cfg',CFG);applyCfg(k);if($('#settings').classList.contains('on'))buildSettings()}
 function buildSettings(){
   $('#setBody').innerHTML=ROWS.map(r=>r[0]==='h'?`<h3>${r[1]}</h3>`:r[0]==='tog'?`<label class="row"><span>${r[2]}</span><input type="checkbox" data-k="${r[1]}" ${CFG[r[1]]?'checked':''}></label>`
@@ -982,112 +985,251 @@ $('#settings').addEventListener('click',e=>{const b=e.target.closest('button');i
   else if(b.dataset.k){const v=b.dataset.v;setCfg(b.dataset.k,isNaN(+v)?v:+v)}});
 $('#setBtn').onclick=()=>{const on=!$('#settings').classList.contains('on');$('#settings').classList.toggle('on',on);$('#setBtn').classList.toggle('on',on);if(on)buildSettings()};
 applyCfg('*');booted=true;
-// ------------------------------------------------------------------ quiz
-const Q={on:false,mode:'name',sys:'squelette',grp:'all',bone:'all',n:10,items:[],i:0,ok:0,streak:0,errs:[],cur:null,answered:false,pool:[],snap:null,t0:0,done:false};
-const MODES=[['fiche','Fiches muscles','Origine, terminaison, innervation ou action : choisis la bonne réponse.'],['name','Nommer la structure','Une structure s\'allume : choisis son nom.'],['find','Trouver la structure','Un nom s\'affiche : clique sur la structure.'],
- ['lmname','Nommer le relief osseux','Une pastille est désignée sur un os : choisis son nom.'],['lmfind','Pointer le relief osseux','Un nom s\'affiche : clique sur la bonne pastille.']];
-const srs=LS.get('srs',{}),stats=LS.get('stats',{n:0,ok:0});
-const lmBones=()=>SYSID.squelette.parts.filter(p=>p.side!=='l'&&(CAT.landmarks[p.name]||[]).length>=4);
-function quizPane(){
-  const fm=Q.mode==='fiche',lmMode=Q.mode[0]==='l'||fm,due=Object.values(srs).filter(v=>v[1]<=Date.now()).length;
-  $('#pane-quiz').innerHTML=`<h3>Mode</h3>${MODES.map(m=>`<button class="mode ${Q.mode===m[0]?'on':''}" data-m="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span></button>`).join('')}
-   <h3>Réglages</h3>
-   ${fm?'<div class="note">Porte sur les '+MUS.length+' muscles qui ont une fiche intégrée.</div>':lmMode?`<div class="field"><label>Os</label><select id="qBone"><option value="all">Tous les os détaillés</option>${lmBones().map(p=>`<option value="${p.id}" ${Q.bone==p.id?'selected':''}>${esc(title(p))} (${CAT.landmarks[p.name].length})</option>`).join('')}</select></div>`
-    :`<div class="field"><label>Système</label><select id="qSys">${SYS.filter(s=>!s.internal).map(s=>`<option value="${s.id}" ${Q.sys===s.id?'selected':''}>${esc(s.label)}</option>`).join('')}<option value="fav" ${Q.sys==='fav'?'selected':''}>★ Mes favoris (${Object.keys(FAV).length})</option></select></div>
-      ${Q.sys==='squelette'?`<div class="field"><label>Région</label><select id="qGrp">${GROUPS.map(g=>`<option value="${g[0]}" ${Q.grp===g[0]?'selected':''}>${g[1]}</option>`).join('')}</select></div>`:''}`}
-   <div class="field"><label>Questions</label><div class="seg" id="qN">${[10,20,40].map(n=>`<button data-n="${n}" class="${Q.n===n?'on':''}">${n}</button>`).join('')}</div></div>
-   <button class="big on" id="qGo">${Q.on?'Recommencer avec ces réglages':'Commencer'}</button>
-   <div class="note">Répétition espacée : les structures ratées reviennent en priorité, les acquises s'espacent (1, 3, 7 puis 21 jours).${due?` <b>${due}</b> à revoir maintenant.`:''}<br>
-   Total : ${stats.n} réponses${stats.n?' · '+Math.round(stats.ok/stats.n*100)+' % justes':''} · ${Object.values(srs).filter(v=>v[0]>=2).length} éléments acquis.</div>`;
-  $$('#pane-quiz .mode').forEach(b=>b.onclick=()=>{Q.mode=b.dataset.m;quizPane()});
-  $$('#qN button').forEach(b=>b.onclick=()=>{Q.n=+b.dataset.n;quizPane()});
-  if($('#qSys'))$('#qSys').onchange=e=>{Q.sys=e.target.value;quizPane()};if($('#qGrp'))$('#qGrp').onchange=e=>Q.grp=e.target.value;if($('#qBone'))$('#qBone').onchange=e=>Q.bone=e.target.value;
-  $('#qGo').onclick=()=>quizStart()}
-function order(pool){const now=Date.now();return shuffle(pool.slice()).map(it=>{const v=srs[it.key];return{it,pr:!v?1:v[1]<=now?0:2}}).sort((a,b)=>a.pr-b.pr).map(x=>x.it)}
-async function quizStart(only){
-  const fm=Q.mode==='fiche',lmMode=Q.mode[0]==='l',fav=!lmMode&&!fm&&Q.sys==='fav';
-  if(fav&&Object.keys(FAV).length<4){toast('Ajoute au moins 4 favoris (★ sur une fiche) pour ce quiz');return}
-  const sset=lmMode?[SYSID.squelette]:fm?[SYSID.muscles]:fav?[...new Set(Object.keys(FAV).map(k=>k.split('|')[0]))].map(i=>SYSID[i]).filter(Boolean):[SYSID[Q.sys]],s=sset[0],grpF=!lmMode&&!fav&&!fm&&Q.sys==='squelette'&&Q.grp!=='all';
-  const go=$('#qGo');if(go){go.disabled=true;go.textContent='Chargement…'}
-  try{for(const x of sset)await loadSys(x)}catch{quizPane();return}
-  let pool=[];
-  if(fm){const m=new Map();for(const p of s.parts){if(p.side==='l'||defHidden(p))continue;const f=ficheOf(p);if(!f)continue;if(!m.has(f))m.set(f,[]);m.get(f).push(p)}
-    for(const [f,ps] of m){const fr=(ps.find(p=>norm(p.base).startsWith(f[0]))||ps[0]).fr||f[0];for(const x of FLD)pool.push({key:'fi|'+f[0]+'|'+x[1],parts:ps,fr:fr.replace(/^(Chef|Partie|Faisceau)[^,]* (du|de la|de l')\s*/i,'')+' : '+x[0].toLowerCase(),name:fr,field:x,lab:f[x[1]],la:''})}}
-  else if(lmMode){const bones=Q.bone==='all'?lmBones():[parts[+Q.bone]];
-    for(const b of bones)CAT.landmarks[b.name].forEach((L,i)=>pool.push({key:'lm|'+b.base+'|'+L.en,bone:b,idx:i,fr:L.fr||L.en,la:L.la}))}
-  else{const m=new Map();for(const s of sset)for(const p of s.parts){if(grpF&&boneGroup(p.en)!==Q.grp)continue;if(defHidden(p)||p.ins)continue;const k=s.id+'|'+p.base;if(fav&&!FAV[k])continue;let e=m.get(k);if(!e)m.set(k,e={key:k,parts:[],fr:title(p),la:p.la});e.parts.push(p)}pool=[...m.values()]}
-  if(pool.length<4){toast('Pas assez de structures pour ce quiz');quizPane();return}
-  Q.pool=pool;Q.items=only?shuffle(only.slice()):order(pool).slice(0,Q.n);
-  if(!Q.on){Q.snap=snap();Q.cam=[camera.position.clone(),controls.target.clone()]}
-  closeLm();if(INS.owner)closeIns(true);if(clip.on)setClip(false);exOff();setDis(false,true);
-  Q.on=true;select(null);Q.on=true;hideTip();
-  SYS.forEach(x=>{x.on=sset.includes(x)});for(const p of parts){p.ghost=false;p.flash=0;p.hidden=!sset.includes(p.sys)||defHidden(p)||(grpF&&boneGroup(p.en)!==Q.grp)}
-  applyAll();SYS.forEach(sysRow);
-  Q.i=0;Q.ok=0;Q.streak=0;Q.errs=[];Q.done=false;Q.t0=Date.now();Q.lastBone=null;
-  $('#qz').classList.add('on');$('#card').classList.remove('on');if(innerWidth<900)leftOpen(false);
-  if(!lmMode)fitAll(new THREE.Vector3(0,0,1),500);
-  if($('#pane-quiz').classList.contains('on'))quizPane();
-  quizAsk()}
-function qHead(){return`<div id="qzTop"><span>Question ${Q.i+1} / ${Q.items.length}</span><div id="qzProg"><i style="width:${Q.i/Q.items.length*100}%"></i></div><span>✓ ${Q.ok}</span><span>série ${Q.streak}</span><button class="ghost" id="qzQuit" title="Quitter (Échap)">Quitter</button></div>`}
-function quizAsk(){
-  const it=Q.cur=Q.items[Q.i];Q.answered=false;parts.forEach(p=>{if(p.flash){p.flash=0;apply(p)}});
-  let q='',sub='',opts=null;
-  if(Q.mode==='fiche'){const t=it.parts[0];const o=S.sel;S.sel=null;if(o)apply(o);for(const p of it.parts){p.flash=1;apply(p)}const bx=new THREE.Box3();it.parts.forEach(p=>bx.union(pbox(p)));flyTo(bx.getCenter(new THREE.Vector3()),Math.max(bx.getSize(new THREE.Vector3()).length()/2*1.7,.12));
-    const seen=new Set([it.lab]);opts=shuffle([it,...shuffle(Q.pool.filter(e=>e.field===it.field&&!seen.has(e.lab)&&seen.add(e.lab))).slice(0,3)]);
-    q=`${it.field[0]} : <em>${esc(it.name)}</em> ?`;sub='Le muscle est affiché en vert.'}
-  else if(Q.mode==='name'){
-    const t=it.parts[Math.random()*it.parts.length|0];it.target=t;const o=S.sel;S.sel=t;if(o)apply(o);apply(t);pbox(t);flyTo(t.center,Math.max(t.radius*2.4,.11));
-    const near=Q.pool.filter(e=>e!==it&&e.fr!==it.fr).map(e=>{pbox(e.parts[0]);return{e,d:Math.min(...e.parts.map(p=>(pbox(p),p.center.distanceTo(t.center))))}}).sort((a,b)=>a.d-b.d).slice(0,8).map(x=>x.e);
-    opts=shuffle([it,...shuffle(near).slice(0,3)]);q='Quelle est la structure en surbrillance ?'}
-  else if(Q.mode==='find'){const o=S.sel;S.sel=null;if(o)apply(o);q=`Clique sur : <em>${esc(it.fr)}</em>`;sub=LA(it.la)?`<span class="la">${esc(it.la)}</span>`:''}
-  else{
-    const b=it.bone;if(LM.bone!==b){closeLm();for(const p of SYSID.squelette.parts){p.hidden=p!==b;apply(p)}openLm(b,true)}
-    if(Q.mode==='lmname'){LM.sel=it.idx;paintLm();const L=LM.list[it.idx];flyTo(L.s,Math.max(b.radius*.6,.04),L.n);
-      const seen=new Set([it.fr]);const others=shuffle(Q.pool.filter(e=>e.bone===b&&!seen.has(e.fr)&&seen.add(e.fr))).slice(0,3);
-      opts=shuffle([it,...others]);q='Quel est le relief désigné ?';sub=esc(title(b))+(b.side?' · '+sideFr(b):'')}
-    else{LM.sel=-1;paintLm();if(Q.lastBone!==b){pbox(b);flyTo(b.center,b.radius*1.15,new THREE.Vector3(0,0,1))}
-      q=`Clique sur : <em>${esc(it.fr)}</em>`;sub=esc(title(b))+(LA(it.la)?` · <span class="la">${esc(it.la)}</span>`:'')+' — tourne l\'os si la pastille est derrière'}
-    Q.lastBone=b}
-  $('#qz').innerHTML=qHead()+`<div id="qzQ">${q}</div><div id="qzSub">${sub}</div>`+(opts?`<div id="qzOpts">${opts.map((o,i)=>`<button data-k="${esc(o.key)}"><kbd style="margin:0">${i+1}</kbd><span>${esc(o.lab||o.fr)}</span></button>`).join('')}</div>`:'')
-   +`<div id="qzFoot"><span class="mut" id="qzMsg"></span><span class="sp"></span><button id="qzSkip">Je ne sais pas</button><button id="qzNext" class="on" style="display:none">Suivant<kbd>↵</kbd></button></div>`;
-  $('#qzQuit').onclick=quizQuit;$('#qzSkip').onclick=()=>quizAnswer(false,null);$('#qzNext').onclick=quizNext;
-  $$('#qzOpts button').forEach(b=>b.onclick=()=>{if(!Q.answered)quizAnswer(b.dataset.k===it.key,b)});sheetOffset()}
-function quizAnswer(ok,btn,clicked){
-  if(Q.answered||Q.done)return;Q.answered=true;const it=Q.cur,now=Date.now(),v=srs[it.key]||[0,0];
-  if(ok){Q.ok++;Q.streak++;v[0]=Math.min(4,v[0]+1);v[1]=now+[0,1,3,7,21][v[0]]*864e5}else{Q.streak=0;v[0]=0;v[1]=now;Q.errs.push(it)}
-  srs[it.key]=v;LS.set('srs',srs);stats.n++;if(ok)stats.ok++;LS.set('stats',stats);
-  $$('#qzOpts button').forEach(b=>{if(b.dataset.k===it.key)b.classList.add('good');else if(b===btn)b.classList.add('bad');b.disabled=true});
-  let msg=ok?'Exact !':'';
-  if(Q.mode==='find'){if(clicked&&!ok){clicked.flash=-1;apply(clicked);msg='Tu as cliqué : '+title(clicked)+'.'}
-    const t=it.parts.find(p=>p===clicked)||it.parts[0];for(const p of it.parts){p.flash=1;apply(p)}if(!ok){pbox(t);flyTo(t.center,Math.max(t.radius*2.6,.12))}}
-  if(Q.mode==='lmfind'){if(clicked!==undefined&&clicked!==null&&!ok)msg='Tu as cliqué : '+(LM.list[clicked].fr||LM.list[clicked].en)+'.';LM.sel=it.idx;paintLm();if(!ok){const L=LM.list[it.idx];flyTo(L.s,Math.max(it.bone.radius*.6,.04),L.n)}}
-  if(!ok&&!msg)msg=it.lab?'La bonne réponse est en vert.':'Réponse : '+it.fr;if(!ok&&(Q.mode==='find'||Q.mode==='lmfind'))msg+=' La bonne réponse est montrée.';
-  const m=$('#qzMsg');m.textContent=msg;m.style.color=ok?'var(--ok)':'var(--ko)';
-  $('#qzSkip').style.display='none';$('#qzNext').style.display='';$('#qzNext').focus();invalidate()}
-function quizNext(){if(!Q.answered)return;Q.i++;if(Q.i>=Q.items.length)quizEnd();else quizAsk()}
-function quizClick(h){
-  if(Q.answered||Q.done)return;const it=Q.cur;
-  if(Q.mode==='find'&&h&&h.part)quizAnswer(it.parts.includes(h.part)||h.part.sys.id+'|'+h.part.base===it.key,null,h.part);
-  else if(Q.mode==='lmfind'&&h&&h.lm!==undefined)quizAnswer(h.lm===it.idx||(LM.list[h.lm].fr&&LM.list[h.lm].fr===it.fr),null,h.lm)}
-function quizEnd(){
-  Q.done=true;const n=Q.items.length,pc=Math.round(Q.ok/n*100),sec=Math.round((Date.now()-Q.t0)/1000),errs=[...new Set(Q.errs)];
-  parts.forEach(p=>{if(p.flash){p.flash=0;apply(p)}});
-  $('#qz').innerHTML=`<div id="qzTop"><span>Résultat</span><span style="flex:1"></span><span>${Math.floor(sec/60)} min ${sec%60} s</span></div>
-   <div class="score" style="color:${pc>=80?'var(--ok)':pc>=50?'var(--gold)':'var(--ko)'}">${pc} %</div><div class="mut">${Q.ok} bonnes réponses sur ${n}</div>
-   ${errs.length?`<h3>À revoir</h3><div class="errs scroll">${errs.map(e=>`<div>${esc(e.fr)}${e.bone?` <span class="mut">· ${esc(title(e.bone))}</span>`:''}${LA(e.la)?` <span class="la mut">· ${esc(e.la)}</span>`:''}</div>`).join('')}</div>`:'<p>Sans faute.</p>'}
-   <div id="qzFoot">${errs.length?'<button id="qzErr" class="on">Revoir les erreurs</button>':''}<button id="qzAgain">Nouvelle série</button><span class="sp"></span><button id="qzQuit">Quitter</button></div>`;
-  $('#qzQuit').onclick=quizQuit;$('#qzAgain').onclick=()=>quizStart();if(errs.length)$('#qzErr').onclick=()=>quizStart(errs)}
-function quizQuit(){
-  closeLm();parts.forEach(p=>p.flash=0);Q.on=false;Q.done=false;const o=S.sel;S.sel=null;if(o)apply(o);
-  $('#qz').classList.remove('on');if(Q.snap)restore(Q.snap);if(Q.cam){tw={t0:performance.now(),ms:500,p0:camera.position.clone(),p1:Q.cam[0],q0:controls.target.clone(),q1:Q.cam[1]}}
-  if($('#pane-quiz').classList.contains('on'))quizPane();sheetOffset()}
-function quizKey(e,k){
-  if(k==='escape'){quizQuit();return}
+// ------------------------------------------------------------------ apprentissage : une seule mémoire pour tous les quiz
+// clés : « système|nom », « lm|os|relief », « fi|muscle|champ ». MEM[clé]=[niveau, échéance, vues, justes, dernière, oublis]
+const Q={on:false,mode:'mix',queue:[],cur:null,answered:false,done:false,ok:0,ko:0,errs:new Set(),log:[],snap:null,t0:0};
+const MEM=LS.get('srs',{}),LOG=LS.get('log',{}),SUSP=LS.get('susp',{}),CONF=LS.get('conf',{});
+const PROG=Object.assign({sets:null,nw:10,exam:''},LS.get('prog',{}));
+if(!PROG.sets)PROG.sets=SEX==='f'?['visceres|tr']:['squelette|ms','lm|ms','articulations|ms','muscles|ms','fi|ms','vaisseaux|ms','nerfs|ms'];
+const IV=[0,1,3,7,16,35,90],LVN=['À découvrir','Fragile','En cours','Acquis'];
+// une « journée » commence à 3 h du matin
+const dayOf=(t=Date.now())=>{const d=new Date(t-108e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dueIn=n=>{const d=new Date(Date.now()-108e5);d.setDate(d.getDate()+n);d.setHours(3,0,0,0);return d.getTime()};
+const examLeft=()=>{if(!PROG.exam)return 0;const d=Math.ceil((new Date(PROG.exam+'T08:00:00').getTime()-Date.now())/864e5);return d>0?d:0};
+const ivOf=l=>{const e=examLeft();return e?Math.min(IV[l],Math.max(1,Math.floor(e/3))):IV[l]};
+const seen=k=>!!MEM[k]&&(MEM[k][2]>0||MEM[k][1]>0),stOf=k=>!seen(k)?0:MEM[k][0]<=1?1:MEM[k][0]===2?2:3,isDue=k=>seen(k)&&!SUSP[k]&&MEM[k][1]<=Date.now();
+function learn(k,ok,o={}){const now=Date.now(),was=seen(k),v=MEM[k]||[0,0,0,0,0,0];while(v.length<6)v.push(0);const d=dayOf(),L=LOG[d]||(LOG[d]=[0,0,0]);L[0]++;if(ok)L[1]++;if(!was)L[2]++;v[2]++;
+  if(ok){v[3]++;if(!was||v[1]<=now||v[0]===0){v[0]=Math.min(6,v[0]+(!was&&o.hard?2:1));v[1]=dueIn(ivOf(v[0]))}}
+  else{if(was&&v[0]>0)v[5]++;v[0]=v[0]>3?1:0;v[1]=now;if(o.conf&&o.conf!==k){const c=k+'>'+o.conf;CONF[c]=(CONF[c]||0)+1;LS.set('conf',CONF)}}
+  v[4]=now;MEM[k]=v;LS.set('srs',MEM);LS.set('log',LOG);return v}
+function streak(){let n=0;for(let i=0;i<999;i++){const L=LOG[dayOf(Date.now()-i*864e5)];if(L&&L[0])n++;else if(i)break}return n}
+const barOf=ks=>{const c=[0,0,0,0];let n=0;for(const k of ks)if(!SUSP[k]){c[stOf(k)]++;n++}return{c,n,pc:n?Math.round(c[3]/n*100):0}};
+const barHtml=b=>`<i class="mb" title="${b.c[3]} acquis · ${b.c[2]} en cours · ${b.c[1]} fragiles · ${b.c[0]} à découvrir">${[3,2,1].map(i=>b.c[i]?`<u class="l${i}" style="width:${b.c[i]/b.n*100}%"></u>`:'').join('')}</i>`;
+const whenTxt=k=>{if(!seen(k))return'';const d=Math.round((MEM[k][1]-dueIn(0))/864e5);return d<=0?'à revoir aujourd\'hui':d===1?'à revoir demain':'à revoir dans '+d+' jours'};
+// ---- éléments : de la clé à la structure 3D
+let KPn=-1;const KP=new Map(),ITC=new Map();
+function kparts(k){if(KPn!==parts.length){KP.clear();ITC.clear();for(const p of parts){if(p.ins||p.decor)continue;const x=pkey(p);if(!KP.has(x))KP.set(x,[]);KP.get(x).push(p)}for(const a of KP.values())a.sort((x,y)=>(x.side==='l')-(y.side==='l'));KPn=parts.length}return KP.get(k)||[]}
+const MUSN=new Map(),MUSX={deltoid:'Deltoïde',rhomboid:'Rhomboïdes (grand et petit)',gemellus:'Jumeaux (supérieur et inférieur)',gastrocnemius:'Gastrocnémien',iliocostalis:'Ilio-costal',longissimus:'Longissimus',spinalis:'Épineux (érecteur du rachis)'};// nom français de chaque muscle à fiche, d'après le catalogue
+function musNames(){if(MUSN.size||!MUS.length||!CAT)return;const c=new Map();for(const n in CAT.names){const v=CAT.names[n];if(v[3]!=='muscles'||/\.l$/.test(n)||/fascia\b|bursa|sheath|retinac|septum|tendon/i.test(n))continue;const nb=' '+norm(splitName(n)[0])+' ';let best=null;for(const m of MUS)if(nb.includes(' '+m[0]+' ')&&(!best||m[0].length>best[0].length))best=m;if(best){if(!c.has(best))c.set(best,[]);c.get(best).push([v[0],nb.trim()])}}
+  for(const [m,a] of c){const ex=a.filter(x=>x[1]===m[0]||x[1]===m[0]+' muscle');let f=(ex[0]||a.slice().sort((x,y)=>x[0].length-y[0].length)[0])[0];
+    if(!ex.length)f=f.replace(/^(chef|partie|faisceau|ventre|muscle)\b.*?\s(du muscle |du |de la |de l'|des )/i,'');f=MUSX[m[0]]||f.replace(/^muscles? /i,'');MUSN.set(m[0],f.charAt(0).toUpperCase()+f.slice(1))}}
+const musFr=m=>{musNames();return MUSN.get(m[0])||m[0]};
+const musParts=m=>SYSID.muscles?SYSID.muscles.parts.filter(p=>p.side!=='l'&&!p.ins&&!p.decor&&!defHidden(p)&&ficheOf(p)===m):[];
+function itemOf(k){kparts('');if(ITC.has(k))return ITC.get(k);let it=null;const a=k.split('|');
+  if(a[0]==='lm'){const en=a.slice(2).join('|');for(const p of kparts('squelette|'+a[1])){const L=(CAT.landmarks[p.name]||[]);const i=L.findIndex(x=>x.en===en);if(i>=0){it={key:k,kind:'l',p,bone:p,idx:i,parts:[p],fr:L[i].fr||L[i].en,la:L[i].la};break}}}
+  else if(a[0]==='fi'){const m=MUS.find(x=>x[0]===a[1]),f=FLD.find(x=>x[1]===+a[2]),ps=m?musParts(m):[];if(m&&f&&ps.length)it={key:k,kind:'f',p:ps[0],parts:ps,f:m,field:f,name:musFr(m),fr:musFr(m)+' : '+f[0].toLowerCase(),lab:m[f[1]],la:''}}
+  else{const ps=kparts(k);if(ps.length)it={key:k,kind:'s',p:ps[0],parts:ps,fr:title(ps[0]),la:ps[0].la}}
+  ITC.set(k,it);return it}
+let KN=null;// libellé d'une clé même si le modèle n'est pas chargé
+function keyLabel(k){const a=k.split('|');if(a[0]==='lm'){const en=a.slice(2).join('|');for(const s of['.r','','.l']){const L=(CAT.landmarks[a[1]+s]||[]).find(x=>x.en===en);if(L)return L.fr||L.en}return en}
+  if(a[0]==='fi'){const m=MUS.find(x=>x[0]===a[1]),f=FLD.find(x=>x[1]===+a[2]);return m&&f?musFr(m)+' : '+f[0].toLowerCase():a[1]}
+  if(!KN){KN=new Map();for(const e of IDXC)KN.set(e.s.id+'|'+splitName(e.name)[0],e.fr)}return KN.get(k)||a[1]}
+const keySys=k=>{const a=k.split('|')[0];return a==='lm'?'squelette':a==='fi'?'muscles':a};
+const lmKey=(p,i)=>'lm|'+p.base+'|'+CAT.landmarks[p.name][i].en;
+const needSys=async ks=>{for(const id of new Set(['squelette',...ks.map(keySys)]))if(SYSID[id])await loadSys(SYSID[id])};
+// ---- programme : couples « contenu × région »
+const PSYS=[['squelette','Os'],['lm','Reliefs osseux'],['articulations','Articulations'],['muscles','Muscles'],['fi','Fiches muscles'],['vaisseaux','Vaisseaux'],['nerfs','Nerfs'],['visceres','Viscères']].filter(x=>SEX==='m'?SYSID[x[0]]||x[0]==='lm'||x[0]==='fi':SYSID[x[0]]);
+const rankP=(a,b)=>(ficheOf(a)?0:1)-(ficheOf(b)?0:1)||pbox(b)&&pbox(a)&&b.radius-a.radius;
+function setKeys(id){const [s,r]=id.split('|');
+  if(s==='lm'){const o=[];if(SYSID.squelette.state==='ready')for(const p of uniq(regParts(SYSID.squelette,r)).sort(rankP))(CAT.landmarks[p.name]||[]).length>=2&&CAT.landmarks[p.name].forEach((L,i)=>o.push(lmKey(p,i)));return o}
+  if(s==='fi'){const m=new Set();if(SYSID.muscles&&SYSID.muscles.state==='ready')for(const p of regParts(SYSID.muscles,r)){const f=ficheOf(p);if(f)m.add(f)}return[...m].flatMap(f=>[3,4,1,2].map(i=>'fi|'+f[0]+'|'+i))}
+  if(!SYSID[s])return[];const f=quizSets(SYSID[s],r).sets.flatMap(q=>q.c.slice().sort(rankP));return(s==='muscles'?f.filter(ficheOf).concat(f.filter(p=>!ficheOf(p))):f).map(pkey)}
+const progReady=()=>PROG.sets.every(id=>{const s=SYSID[keySys(id)];return!s||s.state==='ready'});
+const dueKeys=()=>Object.keys(MEM).filter(k=>isDue(k)&&(k.includes('|')));
+const newLeft=()=>Math.max(0,PROG.nw-((LOG[dayOf()]||[0,0,0])[2]));
+// nouveautés : par petits groupes de 5 d'un même thème, en tournant entre les contenus du programme
+function pickNew(n){const L=PROG.sets.map(id=>setKeys(id)).map(ks=>({t:ks.length,ks:ks.filter(k=>!seen(k)&&!SUSP[k]&&itemOk(k))})).filter(x=>x.ks.length).sort((a,b)=>b.ks.length/b.t-a.ks.length/a.t),out=[];
+  while(out.length<n&&L.some(x=>x.ks.length))for(const x of L){out.push(...x.ks.splice(0,Math.min(5,n-out.length)));if(out.length>=n)break}return out}
+// une fiche muscle n'arrive qu'une fois le muscle reconnu
+function itemOk(k){if(k[0]!=='f'||!k.startsWith('fi|'))return true;const m=MUS.find(x=>x[0]===k.split('|')[1]);return!!m&&musParts(m).some(p=>stOf(pkey(p))>0)}
+// ---- séances
+async function dailyStart(more=0){toast('Préparation de la révision…');const due=dueKeys();try{await needSys(due.concat(PROG.sets))}catch{return}
+  const d=shuffle(due.filter(itemOf)).sort((a,b)=>MEM[a][0]-MEM[b][0]).slice(0,60),nw=pickNew(more||newLeft());
+  if(!d.length&&!nw.length){toast('Rien à revoir : tout est à jour. Tu peux ajouter des nouveautés ou élargir ton programme.');return}
+  sesStart({title:'Révision du jour',keys:shuffle(d),fresh:nw,mode:'mix'})}
+// séance sur un ensemble donné : ce qui est dû, puis les nouveautés, puis le plus fragile
+async function studyStart(keys,o={}){keys=[...new Set(keys)].filter(k=>!SUSP[k]);try{await needSys(keys)}catch{return}keys=keys.filter(itemOf);const n=o.n||16;
+  if(o.mode&&o.mode!=='mix'){const c=o.mode==='exam'?shuffle(keys.slice()).slice(0,o.n||20):o.all?shuffle(keys.slice()):shuffle(keys.slice()).sort((a,b)=>(isDue(a)?0:seen(a)?2:1)-(isDue(b)?0:seen(b)?2:1)).slice(0,n);sesStart({title:o.title,keys:c,fresh:[],mode:o.mode,def:o});return}
+  const due=shuffle(keys.filter(isDue)).slice(0,n),fresh=keys.filter(k=>!seen(k)&&itemOk(k)).slice(0,Math.min(o.nw||8,Math.max(0,n-due.length)));
+  if(due.length+fresh.length<6){const rest=keys.filter(k=>seen(k)&&!isDue(k)).sort((a,b)=>MEM[a][0]-MEM[b][0]||MEM[a][4]-MEM[b][4]).slice(0,8);due.push(...rest)}
+  sesStart({title:o.title,keys:due,fresh,mode:'mix',def:o})}
+function sesStart(o){if(PQ.on||TY.on)return;const n=o.keys.length+o.fresh.length;if(!n){toast('Aucune structure à travailler ici');return}
+  navClose();if(!Q.on){Q.snap=snap();Q.cam=[camera.position.clone(),controls.target.clone()]}
+  closeLm();if(INS.owner)closeIns(true);if(clip.on)setClip(false);exOff();setDis(false,true);if(LEG.on)legSet(false);select(null);hideTip();
+  $('#toast').style.display='none';Q.on=true;Q.o=o;Q.mode='';Q.kind=o.mode;Q.exam=o.mode==='exam';Q.total=n;Q.fin=0;Q.ok=Q.ko=0;Q.errs=new Set();Q.log=[];Q.done=false;Q.t0=Date.now();Q.scn=null;Q.graded=new Set();Q.newN=0;Q.streak=0;
+  // les nouveautés s'intercalent dans les révisions, et chacune est redemandée peu après sa découverte
+  Q.queue=[];const a=o.keys.map(k=>({k})),f=o.fresh.map(k=>({k,show:true}));while(a.length||f.length){Q.queue.push(...f.splice(0,2));Q.queue.push(...a.splice(0,f.length?Math.max(1,Math.ceil(a.length/(f.length/2+1))):a.length))}
+  $('#card').classList.remove('on');if(innerWidth<900)leftOpen(false);$('#qz').classList.add('on');document.body.classList.add('inquiz');quizAsk()}
+// cadre 3D d'une question : la série de la structure, ses os voisins, le reste estompé
+function sceneOf(it){if(it.scn)return it.scn;const p=it.p,s=p.sys,bone=s.id==='squelette',r=regOf(p);
+  if(it.kind==='l')return it.scn={id:'l'+p.id,bone:p,set:[p],box:pbox(p)};
+  const k0=pkey(p),q=quizSets(s,r).sets.find(q=>q.c.some(x=>x===p||pkey(x)===k0));let set,ps,gh=[];
+  if(bone){ps=regParts(s,r);set=q?q.c:[p];if(!ps.includes(p))ps=ps.concat(p)}
+  else if(q){const cx=q.cx||(q.cx=ctxOf(s,q.c));set=q.c;ps=q.c.concat(cx.solid);gh=cx.gh}
+  else{set=[p];ps=[p].concat(nearBones([p]))}
+  const b=new THREE.Box3();set.forEach(x=>b.union(pbox(x)));return it.scn={id:s.id+'|'+(q?q.id:p.id),sys:s,set,ps,gh,box:b}}
+function setScene(it){const sc=sceneOf(it);if(Q.gho){for(const p of Q.gho){p.ghost=p.cg=false;apply(p)}Q.gho=null}
+  if(Q.scn!==sc.id){closeLm();if(sc.bone){showSet(SYSID.squelette,[sc.bone]);openLm(sc.bone,true)}else showSet(sc.sys,sc.ps,sc.gh);Q.scn=sc.id;Q.moved=true}else Q.moved=false;return sc}
+// meilleur angle pour voir la structure ; renvoie la direction et la part visible
+function aim(p,first){const pl=pickList(),rr=new THREE.Raycaster(),v=new THREE.Vector3(),S0=[];rr.firstHitOnly=true;const mine=Array.isArray(p)?p:[p];for(const m of mine.flatMap(x=>x.meshes)){const P=m.geometry.attributes.position,st=Math.max(1,P.count/9|0);for(let i=0;i<P.count&&S0.length<14*mine.length;i+=st)S0.push(v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld).clone())}
+  const vis=d=>{let k=0;for(const q of S0){rr.set(v.copy(q).addScaledVector(d,3),d.clone().negate());rr.far=3-.0015;if(!rr.intersectObjects(pl,false).find(x=>!mine.includes(x.object.userData.part)))k++}return k/S0.length};
+  let bd=null,bv=-1;for(const a of first){const k=vis(a);if(k>bv+.12){bv=k;bd=a}if(k>.45)break}return{d:bd,v:bv}}
+const AZ=[0,25,-25,180,90,-90,145,-145,60,-60].map(a=>new THREE.Vector3(0,.12,1).applyAxisAngle(new THREE.Vector3(0,1,0),a*Math.PI/180).normalize());
+const AZV=AZ.concat([new THREE.Vector3(0,1,.25).normalize(),new THREE.Vector3(0,-1,.35).normalize()]);
+function modeFor(it){const l=stOf(it.key)?MEM[it.key][0]:0,wr=it.kind!=='f'&&writable(it.fr);
+  if(it.kind==='f')return'fact';if(Q.kind==='name'||Q.kind==='find')return Q.kind;if(Q.kind==='write')return'write';
+  if(Q.exam){const x=Math.random();return x<.45&&wr?'write':x<.75?'find':'name'}
+  if(l<=1)return Math.random()<.5?'name':'find';if(l===2)return wr&&Math.random()<.5?'write':'find';return wr?'write':'name'}
+const writable=t=>cleanN(t).length<=46;
+const qBtn=(id,t,c='')=>`<button id="${id}" class="${c}">${t}</button>`;
+function qHead(){const pc=Q.fin/Q.total*100;return`<div id="qzTop"><span class="t">${esc(Q.o.title)}</span><div id="qzProg"><i style="width:${pc}%"></i></div><span>${Math.min(Q.fin+1,Q.total)} / ${Q.total}</span>${Q.exam?'<span id="qzTm"></span>':`<span class="ok">✓ ${Q.ok}</span>`}<button class="ghost" id="qzQuit" title="Quitter (Échap)">Quitter</button></div>`}
+function clearHl(){for(const p of Q.hl||[]){p.flash=0;apply(p)}Q.hl=[];const o=S.sel;S.sel=null;if(o)apply(o)}
+function hlite(ps,f){for(const p of ps){p.flash=f;apply(p);Q.hl.push(p)}}
+const facts4=f=>`<dl class="facts mini">${FLD.map(x=>`<dt>${x[0]}</dt><dd>${esc(f[x[1]])}</dd>`).join('')}</dl>`;
+function quizAsk(){clearTimeout(Q.tm);clearInterval(Q.iv);const e=Q.queue.shift();if(!e){quizEnd();return}
+  const it=itemOf(e.k);if(!it||SUSP[e.k]){Q.fin++;quizAsk();return}
+  Q.e=e;Q.cur=it;Q.answered=false;clearHl();const sc=setScene(it),t=it.p;let m=e.show?'show':modeFor(it);const R=Math.max(sc.box.getSize(new THREE.Vector3()).length()/2,.03);
+  let q='',sub='',opts=null;const lm=it.kind==='l';
+  let am=null;if(!lm){const base=sc.sys&&sc.sys.id==='squelette'?t:t;am=aim(base,AZV);if(m==='find'&&am.v<.12)m='name'}
+  if(lm&&(m==='find'||m==='name'||m==='show')||lm&&m==='write'){const L=LM.list[it.idx];if(m==='find'){LM.sel=-1;paintLm();flyTo(it.bone.center,it.bone.radius*1.12,L.n.clone().setY(L.n.y*.4).normalize())}else{LM.sel=it.idx;paintLm();flyTo(L.s,Math.max(it.bone.radius*.62,.045),L.n)}}
+  else if(m==='find'){const c=sc.box.getCenter(new THREE.Vector3());flyTo(c,R*1.1,am.d)}
+  else{const thin=/^(vaisseaux|nerfs)$/.test(t.sys.id);if(am.v<.25||thin){Q.gho=sc.ps.concat(sc.gh||[]).filter(p=>p!==t&&!it.parts.includes(p)&&!p.ghost&&(am.v<.25||p.sys===t.sys));for(const p of Q.gho){p.ghost=true;p.cg=p.sys===t.sys&&thin?2:true;apply(p)}}
+    if(it.kind==='f')hlite(it.parts,1);else{S.sel=t;apply(t)}flyTo(t.radius>R*.5?t.center:t.center.clone().lerp(sc.box.getCenter(new THREE.Vector3()),.25),Math.max(t.radius*1.5,Math.min(R*.8,t.radius*4),.05),am.d)}
+  Q.mode=lm?'lm'+m:m;
+  const where=lm?esc(title(it.bone)):esc(sc.sys.id==='squelette'?'Squelette':SHORT[sc.sys.id]||sc.sys.label);
+  if(m==='show'){q=`<em>${esc(it.kind==='f'?it.name:it.fr)}</em>`;sub=it.kind==='f'?'':LA(it.la)?`<span class="la">${esc(it.la)}</span>`:where}
+  else if(m==='find'){q=`Clique sur : <em>${esc(it.fr)}</em>`;sub=(LA(it.la)?`<span class="la">${esc(it.la)}</span> · `:'')+(lm?where+' · tourne l\'os si besoin':'tu peux tourner et zoomer')}
+  else if(m==='name'){opts=nameOpts(it,sc);q=lm?'Quel est ce relief ?':'Quelle est cette structure ?';sub=where}
+  else if(m==='fact'){opts=factOpts(it);q=`${it.field[0]} : <em>${esc(it.name)}</em> ?`;sub='Le muscle est affiché en vert.'}
+  else{q=lm?'Écris le nom de ce relief':'Écris le nom de cette structure';sub=where+' · les accents et petites fautes sont acceptés'}
+  const fr=it.kind!=='f'&&it.p.sys.id==='muscles'?ficheOf(it.p):null;
+  $('#qz').className='panel on m-'+m;$('#qz').innerHTML=qHead()+`<div id="qzQ">${m==='show'?'<span class="nw">Nouveau</span>':''}${q}</div><div id="qzSub">${sub}</div>`
+   +(m==='show'?(it.kind==='f'?`<div class="big1"><b>${it.field[0]}</b>${esc(it.lab)}</div>`:fr?facts4(fr):''):'')
+   +(opts?`<div id="qzOpts" class="${opts.some(o=>(o.lab||o.fr).length>54)?'one':''}">${opts.map((o,i)=>`<button data-i="${i}"><kbd>${i+1}</kbd><span>${esc(o.lab||o.fr)}</span></button>`).join('')}</div>`:'')
+   +(m==='write'?'<form id="qzW"><input id="qzIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Nom de la structure" enterkeyhint="done"><button class="on">Valider</button></form>':'')
+   +`<div id="qzMore"></div><div id="qzFoot"><span id="qzMsg"></span><span class="sp"></span>${m==='show'?qBtn('qzNext','J\'ai retenu<kbd>↵</kbd>','on'):qBtn('qzSkip','Je ne sais pas')+qBtn('qzNext','Suivant<kbd>↵</kbd>','on hide')}</div>`;
+  $('#qzQuit').onclick=quizQuit;$('#qzNext').onclick=quizNext;if($('#qzSkip'))$('#qzSkip').onclick=()=>quizAnswer(false);
+  Q.opts=opts;$$('#qzOpts button').forEach(b=>b.onclick=()=>{if(Q.answered)return;const o=opts[+b.dataset.i];quizAnswer(o===it,{btn:b,other:o===it?null:o.key})});
+  if(m==='write'){const f=$('#qzIn');$('#qzW').onsubmit=ev=>{ev.preventDefault();if(!Q.answered&&f.value.trim())quizAnswer(judge(f.value,it),{txt:f.value})};f.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Escape')quizQuit()};setTimeout(()=>f.focus({preventScroll:true}),60)}
+  if(m==='show'){Q.answered=true;Q.shown=true}else Q.shown=false;
+  if(Q.exam){const T=40,t1=Date.now()+T*1000,up=()=>{const s=Math.max(0,Math.ceil((t1-Date.now())/1000)),el=$('#qzTm');if(el){el.textContent=s+' s';el.classList.toggle('ko',s<=8)}if(!s&&!Q.answered)quizAnswer(false,{late:true})};up();Q.iv=setInterval(up,250)}
+  sheetOffset()}
+// distracteurs : d'abord ce que tu confonds, puis les voisins
+function nameOpts(it,sc){const sm=new Set([it.fr]),out=[],add=x=>{if(x&&out.length<3&&!sm.has(x.fr)){sm.add(x.fr);out.push(x)}};
+  const cf=Object.keys(CONF).filter(c=>c.startsWith(it.key+'>')).sort((a,b)=>CONF[b]-CONF[a]).slice(0,2).map(c=>itemOf(c.slice(it.key.length+1)));cf.forEach(add);
+  if(it.kind==='l'){const L=LM.list,me=L[it.idx];shuffle(L.map((x,i)=>i).filter(i=>i!==it.idx).sort((a,b)=>L[a].s.distanceTo(me.s)-L[b].s.distanceTo(me.s)).slice(0,7)).forEach(i=>add(itemOf(lmKey(it.bone,i))))}
+  else{let c=sc.set.filter(p=>p!==it.p);if(c.length<6)c=c.concat(regParts(it.p.sys,regOf(it.p)).filter(p=>p!==it.p));c=[...new Set(c)].map(p=>{pbox(p);return[p,p.center.distanceTo(it.p.center)]}).sort((a,b)=>a[1]-b[1]).slice(0,8).map(x=>x[0]);shuffle(c).forEach(p=>add(itemOf(pkey(p))))}
+  if(out.length<3)shuffle(it.p.sys.parts.filter(p=>p.side!=='l'&&!p.ins&&!p.decor&&!defHidden(p)&&p!==it.p)).slice(0,30).forEach(p=>it.kind==='l'?0:add(itemOf(pkey(p))));return shuffle([it,...out])}
+const coreF=t=>norm(String(t).replace(/\([^)]*\)/g,' '));
+function factOpts(it){const i=it.field[1],toks=t=>new Set(coreF(t).split(' ').filter(w=>w.length>3)),near=(a,b)=>{const A=toks(a),B=toks(b);let n=0;A.forEach(w=>{if(B.has(w))n++});return n/Math.max(1,Math.min(A.size,B.size))},out=[],used=[it.lab];
+  const reg=regOf(it.p),sc=m=>{const p=musParts(m)[0];return p?(regOf(p)===reg?0:1)+(pbox(p),pbox(it.p),p.center.distanceTo(it.p.center)):9};
+  const pool=MUS.filter(m=>m!==it.f&&m[i]).map(m=>[m,sc(m)]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);const cand=shuffle(pool.slice(0,14)).concat(pool.slice(14));
+  for(const m of cand){if(out.length>=3)break;const lim=i===3?.99:.75;if(used.some(u=>coreF(u)===coreF(m[i])||near(u,m[i])>=lim))continue;used.push(m[i]);out.push({key:'fi|'+m[0]+'|'+i,lab:m[i],fr:''})}return shuffle([it,...out])}
+// réponse écrite : mot à mot, tolérante aux accents et aux petites fautes mais pas aux mots voisins (abducteur / adducteur…)
+const STOP=new Set('de la le du des l d les un une et muscle muscles os'.split(' '));
+const cleanN=t=>norm(String(t).replace(/\([^)]*\)/g,' ').replace(/œ/g,'oe').replace(/æ/g,'ae'));
+const stem=w=>w.length>4?w.replace(/(aux|ales|ale|al)$/,'al').replace(/(es|s|e|x)$/,''):w;
+const wordsN=t=>cleanN(t).split(' ').filter(w=>w&&!STOP.has(w)).map(stem);let VOC=null;
+function lev(a,b){const n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function judge(txt,it){if(!VOC){VOC=new Set();for(const e of IDXC)wordsN(e.fr).forEach(w=>VOC.add(w));for(const k in CAT.landmarks)CAT.landmarks[k].forEach(L=>wordsN(L.fr||'').forEach(w=>VOC.add(w)))}
+  const same=(a,b)=>a===b||(a.length>3&&b.length>4&&!VOC.has(a)&&lev(a,b)<=(b.length<8?1:2)),test=ref=>{const R=wordsN(ref),W=wordsN(txt);if(!R.length)return false;if(W.join('')===R.join(''))return true;const left=W.slice();for(const r of R){const i=left.findIndex(w=>same(w,r));if(i<0)return false;left.splice(i,1)}return!left.length};
+  return test(it.fr)||!!it.la&&test(it.la)}
+function quizAnswer(ok,o={}){if(Q.answered||Q.done)return;Q.answered=true;clearInterval(Q.iv);const it=Q.cur,e=Q.e,first=!Q.graded.has(it.key),m=Q.mode.replace(/^lm/,'');
+  if(first){Q.graded.add(it.key);ok?Q.ok++:Q.ko++;Q.fresh1=!seen(it.key)||e.nw;if(!seen(it.key))Q.newN++;Q.prev=MEM[it.key]?MEM[it.key].slice():null}
+  Q.prevAll=MEM[it.key]?MEM[it.key].slice():null;learn(it.key,ok,{hard:m==='write',conf:o.other});Q.streak=ok?Q.streak+1:0;Q.last={it,first,ok,m,o};if(first)Q.log.push({k:it.key,ok,txt:o.txt||(o.other?keyLab2(o.other,it):o.late?'temps écoulé':'')});
+  if(!ok){Q.errs.add(it.key);if(!Q.exam)Q.queue.splice(Math.min(3,Q.queue.length),0,{k:it.key,re:true})}else Q.fin++;
+  if(Q.exam){if(!ok)Q.fin++;$$('#qzOpts button').forEach(b=>b.disabled=true);if(o.btn)o.btn.classList.add('pick');Q.tm=setTimeout(quizNext,220);return}
+  $$('#qzOpts button').forEach((b,i)=>{if(Q.opts[i]===it)b.classList.add('good');else if(b===o.btn)b.classList.add('bad');b.disabled=true});
+  const lm=it.kind==='l';let msg=ok?'Exact':'';
+  if(m==='find'&&!lm){if(o.part&&!ok)hlite([o.part],-1);hlite(it.parts,1);if(!ok){const a=aim(it.p,AZV);flyTo(it.p.center,Math.max(it.p.radius*1.8,.07),a.d)}}
+  else if(!lm&&it.kind!=='f'){const t=S.sel;S.sel=null;if(t)apply(t);hlite(it.parts,ok?1:1);const op=o.other&&!ok?itemOf(o.other):null;if(op&&op.kind==='s')hlite(op.parts.filter(p=>p.sys.on&&!p.hidden),-1)}
+  if(lm){LM.sel=it.idx;paintLm();if(!ok&&m==='find'){const L=LM.list[it.idx];flyTo(L.s,Math.max(it.bone.radius*.62,.045),L.n)}}
+  if(!ok){msg=(it.kind==='f'?'Réponse : ':'C\'est : ')+(it.lab||it.fr);if(o.other&&it.kind!=='f')msg+=`<small>${m==='find'?'Tu as cliqué':'Tu as choisi'} : ${esc(keyLab2(o.other,it))}${lm?'':' (en rouge)'}</small>`}
+  const f=it.p.sys.id==='muscles'&&it.kind!=='f'?ficheOf(it.p):null,nk=it.kind==='l'?'squelette|'+it.bone.base:pkey(it.p),note=notes[nk];
+  $('#qzMsg').innerHTML=ok?`${msg}<small>${whenTxt(it.key)}</small>`:msg.replace(/^([^<]*)/,x=>esc(x));$('#qzMsg').className=ok?'ok':'ko';
+  $('#qzMore').innerHTML=(!ok&&f?facts4(f):'')+(note?`<div class="mynote">${esc(note)}</div>`:'')+(ok?'':`<div class="qzLn">${m==='write'&&o.txt?'<button data-qa="right">J\'avais juste</button>':''}<button data-qa="note">${note?'Modifier ma note':'Ajouter un moyen mnémo'}</button><button data-qa="susp" title="Ne plus me poser cette question">Hors programme</button></div>`);
+  $$('#qzMore [data-qa]').forEach(b=>b.onclick=()=>quizAct(b.dataset.qa,nk));
+  if($('#qzIn')){$('#qzIn').disabled=true;$('#qzIn').classList.add(ok?'good':'bad');$('#qzW button').style.display='none'}
+  $('#qzSkip').style.display='none';const nx=$('#qzNext');nx.classList.remove('hide');nx.focus({preventScroll:true});sheetOffset();invalidate();if(ok)Q.tm=setTimeout(quizNext,it.kind==='f'?1300:950)}
+const keyLab2=(k,it)=>k.startsWith('fi|')?(MUS.find(m=>m[0]===k.split('|')[1])||[])[+k.split('|')[2]]||'':keyLabel(k);
+function quizAct(a,nk){const it=Q.cur;
+  if(a==='right'){const p=Q.prevAll;if(p)MEM[it.key]=p;else delete MEM[it.key];const L=LOG[dayOf()];L[0]--;learn(it.key,true,{hard:true});Q.errs.delete(it.key);const i=Q.queue.findIndex(e=>e.k===it.key);if(i>=0)Q.queue.splice(i,1);Q.fin++;if(Q.last.first){Q.ko--;Q.ok++;const g=Q.log.find(x=>x.k===it.key);if(g)g.ok=true}quizNext()}
+  else if(a==='susp'){SUSP[it.key]=1;LS.set('susp',SUSP);Q.queue=Q.queue.filter(e=>e.k!==it.key);Q.errs.delete(it.key);Q.fin++;toast('« '+it.fr+' » ne sera plus demandé (à rétablir dans Quiz › Mon programme)');quizNext()}
+  else{$('#qzMore').innerHTML='<textarea id="qzNote" rows="2" placeholder="Une image, une phrase, un truc à toi…"></textarea>';const t=$('#qzNote');t.value=notes[nk]||'';t.oninput=()=>{if(t.value.trim())notes[nk]=t.value;else delete notes[nk];LS.set('notes',notes)};t.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();quizNext()}if(e.key==='Escape')t.blur()};t.focus();sheetOffset()}}
+function quizNext(){if(!Q.on||Q.done||!Q.answered)return;clearTimeout(Q.tm);if(Q.shown){Q.queue.splice(Math.min(2,Q.queue.length),0,{k:Q.e.k,nw:true})}quizAsk()}
+function quizClick(h,e){if(Q.answered||Q.done||tw)return;const it=Q.cur;
+  // structures fines : on accepte un clic à quelques pixels
+  if(Q.mode==='find'&&e&&(!h||h.part&&h.part.sys!==it.p.sys))for(const r of[4,8,MOBILE?14:11]){let f=null;for(let a=0;a<8&&!f;a++){const g=pick({clientX:e.clientX+Math.cos(a*.785)*r,clientY:e.clientY+Math.sin(a*.785)*r},false);if(g&&g.part&&g.part.sys===it.p.sys)f=g}if(f){h=f;break}}
+  if(!h)return;
+  if(Q.mode==='find'&&h.part){const p=h.part;if(it.p.sys!==p.sys)return;const ok=it.parts.includes(p);quizAnswer(ok,ok?{}:{part:p,other:pkey(p)})}
+  else if(Q.mode==='lmfind'&&h.lm!==undefined){const ok=h.lm===it.idx||LM.list[h.lm].fr&&LM.list[h.lm].fr===it.fr;quizAnswer(ok,ok?{}:{other:lmKey(it.bone,h.lm)})}}
+function quizEnd(){clearInterval(Q.iv);clearTimeout(Q.tm);Q.done=true;clearHl();if(Q.gho){for(const p of Q.gho){p.ghost=p.cg=false;apply(p)}Q.gho=null}const n=Q.ok+Q.ko,pc=n?Math.round(Q.ok/n*100):0,sec=Math.round((Date.now()-Q.t0)/1000),er=Q.log.filter(x=>!x.ok&&!SUSP[x.k]),tm=Object.keys(MEM).filter(k=>!SUSP[k]&&MEM[k][1]>Date.now()&&MEM[k][1]<=dueIn(1)).length;
+  const col=pc>=80?'var(--ok)':pc>=50?'var(--gold)':'var(--ko)',nt=Math.round(Q.ok/Math.max(1,n)*200)/10;
+  $('#qz').className='panel on end';$('#qz').innerHTML=`<div id="qzTop"><span class="t">${esc(Q.o.title)}</span><span class="sp"></span><span>${Math.floor(sec/60)} min ${sec%60} s</span></div>
+   <div class="score" style="color:${col}">${Q.exam?String(nt).replace('.',',')+' / 20':pc+' %'}</div><div class="mut">${Q.ok} juste${Q.ok>1?'s':''} du premier coup sur ${n}${Q.newN?` · ${Q.newN} nouveauté${Q.newN>1?'s':''} apprise${Q.newN>1?'s':''}`:''}${tm?` · ${tm} à revoir demain`:''}</div>
+   ${er.length?`<h3>À retravailler</h3><div class="errs scroll">${er.map(x=>`<button data-see="${esc(x.k)}"><span>${esc(keyLabel(x.k))}${x.k.startsWith('fi|')?`<small>${esc(itemOf(x.k).lab)}</small>`:''}</span>${x.txt?`<small class="ko">${esc(x.txt)}</small>`:''}</button>`).join('')}</div>`:'<p class="ok">Sans faute.</p>'}
+   <div id="qzFoot">${er.length?qBtn('qzErr','Refaire les erreurs','on'):''}${Q.o.def?qBtn('qzAgain','Continuer cette série'):''}<span class="sp"></span>${qBtn('qzQuit','Terminer',er.length?'':'on')}</div>`;
+  $('#qzQuit').onclick=quizQuit;if(er.length)$('#qzErr').onclick=()=>sesStart({title:'Erreurs · '+Q.o.title.replace(/^Erreurs · /,''),keys:shuffle(er.map(x=>x.k)),fresh:[],mode:Q.exam?'mix':Q.kind,def:Q.o.def});
+  if($('#qzAgain'))$('#qzAgain').onclick=()=>{const d=Q.o.def;studyStart(d.keys,d)};
+  $$('#qz [data-see]').forEach(b=>b.onclick=()=>{const it=itemOf(b.dataset.see);if(!it)return;clearHl();const sc=setScene(it);$$('#qz [data-see]').forEach(x=>x.classList.toggle('sel',x===b));if(it.kind==='l'){LM.sel=it.idx;paintLm();const L=LM.list[it.idx];flyTo(L.s,it.bone.radius*.62,L.n)}else{hlite(it.parts,1);const a=aim(it.p,AZV);flyTo(it.p.center,Math.max(it.p.radius*1.6,.07),a.d)}});sheetOffset()}
+function quizQuit(){clearInterval(Q.iv);clearTimeout(Q.tm);closeLm();parts.forEach(p=>{p.flash=0});Q.hl=[];Q.gho=null;Q.on=false;Q.done=false;Q.mode='';const o=S.sel;S.sel=null;if(o)apply(o);
+  $('#qz').className='panel';document.body.classList.remove('inquiz');if(Q.snap)restore(Q.snap);if(Q.cam)tw={t0:performance.now(),ms:500,p0:camera.position.clone(),p1:Q.cam[0],q0:controls.target.clone(),q1:Q.cam[1]};sheetOffset();navOpen(Q.o.def&&Q.o.def.back||'quiz')}
+function quizKey(e,k){if(k==='escape'){quizQuit();return}
   if(k==='enter'||k===' '){e.preventDefault();if(Q.done)return;if(Q.answered)quizNext();return}
   if(/^[1-4]$/.test(k)&&!Q.answered){const b=$$('#qzOpts button')[+k-1];if(b)b.click()}}
+// ---- comparer deux structures confondues
+async function compareView(a,b){try{await needSys([a,b])}catch{return}const x=itemOf(a),y=itemOf(b);if(!x||!y)return;navClose();pushUndo();
+  if(x.kind==='l'){showSet(SYSID.squelette,[...new Set([x.bone,y.bone])]);openLm(x.bone);select(x.bone);selectLm(x.idx,true);toast('« '+x.fr+' » est sélectionné ; « '+y.fr+' » porte le numéro '+(y.idx+1));return}
+  const ps=[x.p,y.p],bn=limbBones(ps).filter(p=>!ps.includes(p));showSet(x.p.sys,ps.concat(bn));setCurv(x.fr+' / '+y.fr,boxPred(ps));legSet(true,{only:new Set(ps)});const bx=new THREE.Box3();ps.forEach(p=>bx.union(pbox(p)));flyTo(bx.getCenter(new THREE.Vector3()),bx.getSize(new THREE.Vector3()).length()/2*1.3,aim(ps,AZV).d)}
+// ---- liens nerf ↔ muscles (d'après l'innervation des fiches)
+const NVL=[['axillary nerve',/axillaire/],['lateral pectoral nerve',/pectora\w+ lateral/],['medial pectoral nerve',/pectora\w+ (medial|lateral et medial)/],['subclavian nerve',/subclavier/],['long thoracic nerve',/thoracique long/],['accessory nerve xi',/accessoire xi/],['thoracodorsal nerve',/thoraco ?dorsal/],['dorsal scapular nerve',/dorsal de la scapula/],['suprascapular nerve',/supra ?scapulaire/],['inferior subscapular nerve',/subscapulaires? (inferieur|superieur et inferieur)/],['superior subscapular nerve',/subscapulaires? superieur/],['musculocutaneous nerve',/musculo ?cutane/],['radial nerve',/nerf radial/],['deep branch of radial nerve',/radial rameau profond/],['median nerve',/nerf median/],['anterior interosseous nerve of forearm',/interosseux anterieur/],['ulnar nerve',/nerf ulnaire/],['deep branch of ulnar nerve',/ulnaire rameau profond/],['femoral nerve',/nerf femoral/],['obturator nerve',/nerf obturateur/],['superior gluteal nerve',/glut\w+ superieur/],['tibial nerve',/nerf tibial/],['deep fibular nerve',/fibulaire profond/],['superficial fibular nerve',/fibulaire superficiel/],['common fibular nerve',/fibulaire commun/],['lateral plantar nerve',/plantaire lateral/],['medial plantar nerve',/plantaire medial/],['facial nerve vii',/facial vii/],['intercostal nerves',/intercostaux/],['iliohypogastric nerve',/ilio ?hypogastrique/],['ilio inguinal nerve',/ilio ?inguinal/],['nerve to piriformis muscle',/piriforme/],['nerve to quadratus femoris muscle',/nerf du (muscle )?carre femoral/],['nerve to mylohyoid muscle',/mylo ?hyoidien/]];
+const nvOf=m=>{const t=norm(m[3]);return NVL.filter(x=>x[1].test(t)).map(x=>x[0])};
+const nvPart=en=>SYSID.nerfs.parts.find(p=>p.side!=='l'&&norm(p.base)===en),musOfNerve=p=>{const b=norm(p.base);return NVL.some(x=>x[0]===b)?MUS.filter(m=>nvOf(m).includes(b)):[]};
+// os utiles autour de structures d'un membre : ceux du membre, sans les côtes ni le bassin
+function limbBones(ps,pad){const r=new Set(ps.map(regOf)),b=nearBones(ps,pad);return r.has('ms')&&!r.has('mi')&&!r.has('tc')?b.filter(p=>regOf(p)==='ms'):r.has('mi')?b.filter(p=>regOf(p)==='mi'):b}
+async function linkNerve(en,ms,focus){if(!SYSID.nerfs||!SYSID.muscles)return;toast('Chargement…');try{await loadSys(SYSID.nerfs);await loadSys(SYSID.muscles)}catch{return}const nv=nvPart(en),mp=ms.flatMap(musParts);if(!nv||!mp.length){toast('Ce nerf n\'existe pas dans le modèle');return}
+  const b0=NVL.filter(x=>x[0]===en||x[0].endsWith(' of '+en)).map(x=>nvPart(x[0])).filter(Boolean),all=mp.concat(nv,b0);pushUndo();showSet(SYSID.muscles,all.concat(limbBones(mp,.01)));setCurv(title(nv)+' · '+ms.length+' muscle'+(ms.length>1?'s':''),boxPred(all));select(focus==='nerve'?nv:null);if(focus!=='nerve')select(nv);const b=new THREE.Box3();mp.forEach(p=>b.union(pbox(p)));flyTo(b.getCenter(new THREE.Vector3()),b.getSize(new THREE.Vector3()).length()/2*1.05,aim(mp,AZV).d)}
+
+// ------------------------------------------------------------------ planches : noms reliés aux structures visibles, ou planche muette pour s'interroger
+const LEG={on:false,mute:false,only:null,els:[],t:0,sig:'',rv:new Set()};
+function legSet(on,o={}){LEG.on=on;LEG.only=o.only||null;if(o.mute!==undefined)LEG.mute=o.mute;LEG.rv.clear();LEG.sig='';legClear();legUI();invalidate()}
+function legClear(){for(const L of LEG.els){L.el.remove();L.ln.remove()}LEG.els=[]}
+function legUI(){const lm=!!LM.bone&&!Q.on,on=!Q.on&&(LEG.on||lm&&CFG.labels),el=$('#legPop');el.classList.toggle('on',on);$('#labBtn').classList.toggle('on',on);document.body.classList.toggle('mute',on&&LEG.mute);
+  $$('#legPop [data-lg]').forEach(b=>b.classList.toggle('on',(b.dataset.lg==='mute')===LEG.mute));$('#legN').textContent=LEG.mute?'Touche un « ? » pour vérifier':'';sheetOffset()}
+$('#legPop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lg){LEG.mute=b.dataset.lg==='mute';LEG.rv.clear();$$('.lab.rv').forEach(x=>x.classList.remove('rv'));legUI();LEG.sig='';for(const L of LM.list)L.w=0;invalidate()}else if(LM.bone&&!LEG.on)setCfg('labels',false);else legSet(false)});
+// étiquette d'une planche muette : un appui révèle le nom, puis « je savais / à revoir » alimente la mémoire
+function legTap(el,key,pick){if(!LEG.mute||el.classList.contains('rv')){pick();return}el.classList.add('rv');LEG.rv.add(key);const g=document.createElement('span');g.className='ok2';g.innerHTML='<button data-v="1" title="Je savais">✓</button><button data-v="0" title="À revoir">✗</button>';
+  g.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;const ok=b.dataset.v==='1';learn(key,ok);el.classList.add(ok?'kok':'kko');g.remove()};el.appendChild(g);for(const L of LM.list)L.w=0;LEG.els.forEach(L=>L.w=0);invalidate()}
+let legTm=0;const _lm4=new THREE.Matrix4();
+function legTick(){if(!LEG.on||Q.on||PQ.on||NAV.on)return;const sg=camera.matrixWorld.elements.map(x=>x.toFixed(4)).join()+camera.projectionMatrix.elements[8].toFixed(3)+innerWidth+'x'+innerHeight+$('#left').className+$('#card').classList.contains('on')+visSig();
+  if(sg===LEG.sig){legLines();return}if(LEG.busy!==sg){LEG.busy=sg;for(const L of LEG.els){L.el.style.opacity=.0;L.ln.style.opacity=0}clearTimeout(legTm);legTm=setTimeout(()=>{if(!LEG.on)return;if(moving||tw){LEG.busy='';invalidate();return}LEG.sig=sg;legCompute()},160)}}
+let visV=0;const visSig=()=>'v'+visV+(EX.k>0?EX.k.toFixed(2):'');
+function legLines(){}
+function legCompute(){legClear();const w=innerWidth,h=innerHeight,nar=w<=820,pl=pickList();if(!pl.length)return;camera.updateMatrixWorld();
+  const padL=nar?8:$('#left').classList.contains('closed')?14:338,padR=nar?8:$('#card').classList.contains('on')?344:84,top=nar?64:66,bot=nar?150:86,x0=padL,x1=w-padR,W=x1-x0,H=h-top-bot;if(W<200||H<150)return;
+  const st=Math.max(7,Math.sqrt(W*H/2600)),C=new Map(),v=new THREE.Vector2(),rr=new THREE.Raycaster();rr.firstHitOnly=true;
+  const hit=(x,y)=>{v.set(x/w*2-1,1-y/h*2);rr.setFromCamera(v,camera);for(const q of rr.intersectObjects(pl,false)){if(clip.on&&clip.plane.distanceToPoint(q.point)<0)continue;return q}return null};
+  const put=(p,x,y,pt)=>{let c=C.get(p);if(!c)C.set(p,c=[]);c.push([x,y,pt])};
+  for(let y=top;y<h-bot;y+=st)for(let x=x0+st/2;x<x1;x+=st){const q=hit(x,y);if(q)put(q.object.userData.part,x,y,q.point)}
+  // structures fines (nerfs, vaisseaux) manquées par la grille
+  const miss=[];const sn=new Set();for(const m of pl){const p=m.userData.part;if(!C.has(p)&&!sn.has(p)&&!p.decor&&(!LEG.only||LEG.only.has(p))){sn.add(p);miss.push(p)}}
+  miss.sort((a,b)=>(pbox(b),pbox(a),b.radius-a.radius));for(const p of miss.slice(0,LEG.only?400:160)){let n=0;for(const m of p.meshes){const P=m.geometry.attributes.position,k=Math.max(1,P.count/6|0);for(let i=0;i<P.count&&n<2;i+=k){_v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld).project(camera);const x=(_v.x+1)/2*w,y=(1-_v.y)/2*h;if(_v.z>1||x<x0||x>x1||y<top||y>h-bot)continue;const q=hit(x,y);if(q&&q.object.userData.part===p){put(p,x,y,q.point);n++}}}}
+  const by=new Map();for(const [p,c] of C){if(p.decor||p.ins||/^\?/.test(p.base)||LEG.only&&!LEG.only.has(p))continue;const k=pkey(p),o=by.get(k);if(!o||o.c.length<c.length)by.set(k,{p,c,k})}
+  const L=[...by.values()].map(o=>{let mx=0,my=0;for(const q of o.c){mx+=q[0];my+=q[1]}mx/=o.c.length;my/=o.c.length;let b=o.c[0],bd=1e9;for(const q of o.c){const d=(q[0]-mx)**2+(q[1]-my)**2;if(d<bd){bd=d;b=q}}return{...o,x:b[0],y:b[1],pt:b[2],n:o.c.length+(o.p.sys.id==='squelette'?0:2.5)+(o.p===S.sel?1e4:0)}}).sort((a,b)=>b.n-a.n);
+  const nb=L.some(o=>o.p.sys.id!=='squelette'),rowH=nar?25:24,per=Math.floor(H/rowH),max=Math.min(per*2,nar?14:44);
+  // os de contexte : seulement s'il reste de la place
+  const pick2=(nb?L.filter(o=>o.p.sys.id!=='squelette').concat(L.filter(o=>o.p.sys.id==='squelette').slice(0,8)):L).slice(0,max);if(!pick2.length)return;
+  let mn=1e9,mxx=-1e9;for(const o of L)for(const q of o.c){if(q[0]<mn)mn=q[0];if(q[0]>mxx)mxx=q[0]}const mid=pick2.map(o=>o.x).sort((a,b)=>a-b)[pick2.length>>1];
+  const lw=Math.min(nar?124:230,W*.32);
+  const sd=[[],[]];for(const o of pick2)sd[o.x>=mid?1:0].push(o);for(const i of[0,1])while(sd[i].length>per&&sd[1-i].length<per)sd[1-i].push(sd[i].sort((a,b)=>Math.abs(a.x-mid)-Math.abs(b.x-mid)).shift());
+  sd.forEach((a,i)=>{a.length=Math.min(a.length,per);a.sort((p,q)=>p.y-q.y);let y=top;const mk=a.map(o=>{const el=document.createElement('div');el.className='lab leg'+(LEG.rv.has(o.k)?' rv':'')+(o.p===S.sel?' sel':'');el.style.maxWidth=lw+'px';el.innerHTML=`<span>${esc(title(o.p))}</span>`;$('#hud').appendChild(el);return el}),mw=Math.min(lw,Math.max(30,...mk.map(e=>e.offsetWidth))),cl=Math.max(x0+mw,Math.min(mn-18,x0+W*.44)),cr=Math.min(x1-mw,Math.max(mxx+18,x1-W*.44));for(const o of a){o.ly=Math.max(o.y,y);y=o.ly+rowH}for(let j=a.length-1,lim=h-bot;j>=0;j--){a[j].ly=Math.min(a[j].ly,lim);lim=a[j].ly-rowH}
+    a.forEach((o,j)=>{const el=mk[j],col='#'+new THREE.Color(o.p.sys.id==='vaisseaux'&&!tyArt(o.p)?0x6f86e8:o.p.sys.color).getHexString();el.style.setProperty('--c',col);el.title=LEG.mute?'':title(o.p);
+      el.onclick=()=>legTap(el,o.k,()=>select(o.p));el.onmouseenter=()=>setHover(o.p);el.onmouseleave=()=>setHover(null);
+      const wd=Math.min(lw,el.offsetWidth),lx=i?cr:cl-wd;el.style.transform=`translate(${lx.toFixed(1)}px,${(o.ly-10).toFixed(1)}px)`;const ln=document.createElementNS('http://www.w3.org/2000/svg','path');ln.setAttribute('d',`M${i?lx:lx+wd} ${o.ly}L${o.x.toFixed(1)} ${o.y.toFixed(1)}`);ln.setAttribute('stroke',col);$('#hudSvg').appendChild(ln);const dt=document.createElementNS('http://www.w3.org/2000/svg','circle');dt.setAttribute('cx',o.x);dt.setAttribute('cy',o.y);dt.setAttribute('r',2.6);dt.setAttribute('fill',col);const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.append(ln,dt);$('#hudSvg').appendChild(g);LEG.els.push({el,ln:g,p:o.p,k:o.k})})});
+  $('#legN').textContent=LEG.mute?'Touche un « ? » pour vérifier':pick2.length<L.length?`${LEG.els.length} noms sur ${L.length} · zoome pour en voir plus`:''}
 
 // ------------------------------------------------------------------ navigateur (Atlas / Quiz) et quiz à pastilles
-const NAV={on:false,mode:'atlas',stack:[],grid:LS.get('navgrid',true),q:'',f:'all',last:null,qm:LS.get('qm','pin')},PQ={on:false,get mode(){return CFG.pqmode==='hover'?'hover':'pins'},pins:[],items:[],queue:[],ok:0,ko:0,def:null,hv:-1,errs:new Set()},PQB=LS.get('pq',{});
+const NAV={on:false,mode:'atlas',stack:[],grid:LS.get('navgrid',true),q:'',f:'all',last:null},PQ={on:false,get mode(){return CFG.pqmode==='hover'?'hover':'pins'},pins:[],items:[],queue:[],ok:0,ko:0,def:null,hv:-1,errs:new Set()},PQB=LS.get('pq',{});
 const NSYS=[['squelette','Os · système squelettique'],['articulations','Articulations · système articulaire'],['muscles','Muscles'],['vaisseaux','Cœur et vaisseaux'],['nerfs','Système nerveux'],['visceres','Viscères']];
 const NREG=[['tc','Tête et cou'],['tr','Tronc'],['ms','Membre supérieur'],['mi','Membre inférieur']];
 function regOf(p){if(p.sys.id==='squelette'){const g=/trapezoid/i.test(p.en)?'msup':boneGroup(p.en);return g==='crane'?'tc':g==='msup'?'ms':g==='minf'?'mi':/^(Atlas|Axis|Vertebra C)/.test(p.base)?'tc':'tr'}
@@ -1237,60 +1379,125 @@ function thRun(){const job=thQ.shift();if(!job){thBusy=false;return}const [key,p
     const cvs=document.createElement('canvas');cvs.width=cvs.height=N;const x=cvs.getContext('2d'),im=x.createImageData(N,N);for(let y=0;y<N;y++)im.data.set(px.subarray((N-1-y)*N*4,(N-y)*N*4),y*N*4);x.putImageData(im,0,0);TH.set(key,cvs.toDataURL());if(/^[a-z]+\|(tc|tr|ms|mi)$|^v\|/.test(key)){THS[key]=TH.get(key);LS.set('th7',THS)}invalidate()}
   if(TH.has(key)&&img.isConnected)img.src=TH.get(key);setTimeout(thRun,12)}
 // pages
-const scCls=b=>b===undefined?'nw':b>=80?'ok':b>=50?'mid':'ko';
-const qk=id=>NAV.qm==='type'?'ty|'+id:id;
-function navCard(c,i){const b=c.quiz?PQB[qk(c.quiz.id)]:undefined,sc=c.quiz?`<em class="sc ${scCls(b)}">${b===undefined?'Nouveau':b+' %'}</em>`:c.prog?`<em class="sc pr">${c.prog}</em>`:'';
-  return`<button class="ncard${c.quiz?' qz':''}" data-i="${i}">${sc}<img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-th="${i}"><span>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:''}</span></button>`}
-const passF=c=>{if(!c.quiz||NAV.mode!=='quiz'||NAV.f==='all')return true;const b=PQB[qk(c.quiz.id)];return NAV.f==='todo'?b===undefined:NAV.f==='redo'?b!==undefined&&b<80:b>=80};
+const cardKeys=ps=>uniq(ps).filter(p=>p.fr).map(pkey);
+const defKeys=d=>d.bone?d.lm.map(i=>lmKey(d.bone,i)):d.parts.slice().sort(rankP).map(pkey);
+const dot=k=>`<i class="dt l${stOf(k)}" title="${LVN[stOf(k)]}${seen(k)?' · '+whenTxt(k):''}"></i>`;
+const rowsHtml=(ks,o={})=>`<div class="rows">${ks.map(k=>`<button class="srow${SUSP[k]?' off':''}" data-nk="${esc(k)}">${dot(k)}<span>${esc(keyLabel(k))}</span></button>`).join('')}</div>`;
+const act=(a,t,sub,cls='')=>`<button class="act ${cls}" data-act="${a}"><b>${t}</b><small>${sub}</small></button>`;
+// ---- accueil Quiz : une action évidente (la révision du jour), puis le reste
+function quizHomeHtml(){const due=dueKeys().length,nl=newLeft(),L=LOG[dayOf()]||[0,0,0],sk=streak(),all=Object.keys(MEM).filter(k=>k.includes('|')&&seen(k)&&!SUSP[k]),ac=all.filter(k=>stOf(k)===3).length,ex=examLeft();
+  const fc=[0,1,2,3,4,5,6].map(i=>all.filter(k=>i===0?MEM[k][1]<=dueIn(0):MEM[k][1]>dueIn(i-1)&&MEM[k][1]<=dueIn(i)).length),mx=Math.max(1,...fc),dn=['dim','lun','mar','mer','jeu','ven','sam'],n=due+nl;
+  return`<div class="hero"><div class="hL"><div class="hT">Révision du jour</div><div class="hN">${due?`<b>${due}</b> à revoir`:'Rien à revoir'}${nl?` · <b>${nl}</b> nouveauté${nl>1?'s':''}`:''}</div><div class="mut">${n?'Environ '+Math.max(1,Math.round((due*9+nl*28)/60))+' min. ':'Objectif du jour atteint. '}Chaque structure revient juste avant que tu l'oublies.</div>
+    <div class="hB">${n?'<button class="go" data-act="daily">Commencer</button>':'<button class="go" data-act="more">Apprendre 10 nouveautés de plus</button>'}<button data-act="exam">Examen blanc</button><button data-act="prog">Mon programme</button></div></div>
+   ${all.length?`<div class="hR"><div class="fc" title="Révisions prévues sur 7 jours">${fc.map((x,i)=>`<div><span>${x||''}</span><i style="height:${Math.round(x/mx*46)+2}px"></i><small>${i?dn[(new Date(Date.now()-108e5).getDay()+i)%7]:'auj.'}</small></div>`).join('')}</div>
+    <div class="qhStats"><div><b>${sk}</b><span>jour${sk>1?'s':''} de suite</span></div><div><b>${L[0]}</b><span>réponses auj.</span></div><div><b>${ac}</b><span>acquises</span></div>${ex?`<div><b>${ex}</b><span>jours avant l'examen</span></div>`:''}</div></div>`:''}</div>${weakHtml()}`}
+function weakKeys(){return Object.keys(MEM).filter(k=>k.includes('|')&&!SUSP[k]&&seen(k)&&MEM[k][0]<3&&MEM[k][2]>1&&((MEM[k][5]||0)>0||MEM[k][3]/MEM[k][2]<.6)).sort((a,b)=>(MEM[b][5]||0)-(MEM[a][5]||0)||MEM[a][3]/MEM[a][2]-MEM[b][3]/MEM[b][2])}
+function confPairs(){const m=new Map();for(const c in CONF){const i=c.indexOf('>'),a=c.slice(0,i),b=c.slice(i+1);if(a.startsWith('fi|')||SUSP[a])continue;const k=[a,b].sort().join('>');m.set(k,(m.get(k)||0)+CONF[c])}return[...m].filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>[...k.split('>'),n])}
+function weakHtml(){const w=weakKeys(),c=confPairs();if(!w.length&&!c.length)return'';
+  return`<h2>Points faibles</h2><div class="weak">${w.length?`<div class="wk"><div class="chipsW">${w.slice(0,10).map(k=>`<button data-nk="${esc(k)}">${dot(k)}${esc(keyLabel(k))}</button>`).join('')}</div><button class="on" data-act="weak">Travailler ces ${Math.min(w.length,20)>1?Math.min(w.length,20)+' éléments':'éléments'}</button></div>`:''}${c.length?`<div class="wk"><div class="mut">Tu les confonds souvent : compare-les côte à côte.</div>${c.map(([a,b,n])=>`<button class="cmp" data-cmp="${esc(a)}>${esc(b)}">${esc(keyLabel(a))} <i>↔</i> ${esc(keyLabel(b))}<small>${n} fois</small></button>`).join('')}</div>`:''}</div>`}
+function pageProg(){const n=Object.keys(SUSP).length;const html=()=>`<div class="prog"><p class="mut">Choisis ce qui est à ton programme : les nouveautés du jour viennent d'ici, par petits groupes d'un même thème.</p>
+   <div class="ptab" style="--c:${NREG.length}"><span></span>${NREG.map(r=>`<b>${r[1]}</b>`).join('')}${PSYS.map(([s,l])=>`<b class="l">${l}</b>`+NREG.map(([r])=>{const id=s+'|'+r,on=PROG.sets.includes(id),ks=setKeys(id),rd=SYSID[keySys(id)].state==='ready';return rd&&!ks.length?'<span class="no">–</span>':`<button data-pg="${id}" class="${on?'on':''}"><b>${rd?ks.length:'…'}</b>${on&&rd?barHtml(barOf(ks)):''}</button>`}).join('')).join('')}</div>
+   <div class="row"><span>Nouveautés par jour</span><div class="seg">${[5,10,15,20].map(x=>`<button data-pn="${x}" class="${PROG.nw===x?'on':''}">${x}</button>`).join('')}</div></div>
+   <label class="row"><span>Date de l'examen<small>Les intervalles se resserrent pour tout revoir avant</small></span><input type="date" id="pgEx" value="${esc(PROG.exam)}"></label>
+   ${Object.keys(SUSP).length?`<h2>Hors programme · ${Object.keys(SUSP).length}</h2><div class="chipsW">${Object.keys(SUSP).map(k=>`<button data-sus="${esc(k)}" title="Remettre au programme">${esc(keyLabel(k))} ↺</button>`).join('')}</div>`:''}</div>`;
+  return{t:'Mon programme',secs:[{html}]}}
+function progAct(e){let b=e.target.closest('[data-pg]');const sv=()=>{LS.set('prog',PROG);navRender()};
+  if(b){const id=b.dataset.pg,i=PROG.sets.indexOf(id);if(i>=0)PROG.sets.splice(i,1);else{PROG.sets.push(id);const s=SYSID[keySys(id)];if(s.state!=='ready')loadSys(s).then(()=>NAV.on&&navRender()).catch(()=>{})}sv();return true}
+  b=e.target.closest('[data-pn]');if(b){PROG.nw=+b.dataset.pn;sv();return true}
+  b=e.target.closest('[data-sus]');if(b){delete SUSP[b.dataset.sus];LS.set('susp',SUSP);navRender();return true}return false}
+// ---- page d'une série : ses structures, leur état, et les activités de la plus guidée à la plus exigeante
+function pageSerie(def){const ks=()=>defKeys(def).filter((k,i,a)=>a.indexOf(k)===i);
+  const mus=()=>def.bone||def.sys.id!=='muscles'?[]:[...new Set(def.parts.map(ficheOf).filter(Boolean))];
+  const html=()=>{const K=ks(),b=barOf(K),nw=K.filter(k=>!seen(k)&&!SUSP[k]).length,du=K.filter(isDue).length,M=mus(),step=nw?'learn':du?'learn':b.pc<100?'type':'';const best=PQB[def.id];
+    return`<div class="serie"><div class="sL">${def.k?`<img alt="" src="${TH.get(def.k)||''}" class="${TH.has(def.k)?'':'noth'}">`:''}<div class="big">${barHtml(b)}<div class="mut">${b.c[3]} acquis · ${b.c[2]} en cours · ${b.c[1]} fragiles · ${b.c[0]} à découvrir</div></div>
+     <div class="acts2">${act('learn',nw?'Apprendre':du?'Réviser':'S\'entraîner',nw?`${nw} à découvrir : montré, puis redemandé jusqu'à être retenu`:du?du+' à revoir maintenant':'questions adaptées à ton niveau',step==='learn'?'on':'')}
+      ${act('pin','Désigner',CFG.pqmode==='hover'?'clique la structure demandée':'clique la bonne pastille'+(best!==undefined?' · record '+best+' %':''))}${act('name','Reconnaître','choix multiple avec les voisins')}${act('type','Écrire le nom','lettre par lettre, sans modèle'+(PQB['ty|'+def.id]!==undefined?' · record '+PQB['ty|'+def.id]+' %':''),step==='type'?'on':'')}
+      ${M.length?act('fact','Fiches muscles','origine, terminaison, innervation, action')+act('tab','Tableau à trous',M.length+' muscles, colonnes à cacher'):''}${act('examS','Examen','sans correction, note sur 20')}${act('see','Voir en 3D',def.bone?'avec ses reliefs':'planche avec les noms')}</div></div>
+     <div class="sR">${rowsHtml(K)}</div></div>`};
+  return{t:def.title,def,secs:[{html}],on:a=>{const K=ks(),o={title:def.title,keys:K};
+    if(a==='learn')studyStart(K,{...o,nw:8});else if(a==='pin')pqStart(def);else if(a==='type')tyStart(def);else if(a==='name')studyStart(K,{...o,mode:'name',all:true});else if(a==='examS')studyStart(K,{...o,title:def.title+' · Examen',mode:'exam',n:20});
+    else if(a==='fact'){const fk=mus().flatMap(m=>[1,2,3,4].map(i=>'fi|'+m[0]+'|'+i));studyStart(fk,{title:def.title+' · Fiches',keys:fk,mode:'fact',n:16})}
+    else if(a==='tab')navPush(pageTable(def.title,mus()));
+    else if(a==='see'){if(def.bone)viewPart(def.sys,def.bone,[def.bone],'lm');else{const cx=def.sys.id==='squelette'?def.ctx:def.ctx||def.parts;pushUndo();showSet(def.sys,cx,def.gh||[]);navClose();setCurv(def.title,boxPred(def.parts));const b=new THREE.Box3();def.parts.forEach(p=>b.union(pbox(p)));flyTo(b.getCenter(new THREE.Vector3()),b.getSize(new THREE.Vector3()).length()/2*1.1,new THREE.Vector3(0,0,1));legSet(true,{mute:false,only:def.sys.id==='squelette'?null:new Set(def.parts)})}}}}}
+// ---- tableau des muscles : on cache une colonne, on la retrouve de tête, on vérifie d'un appui
+const TBL={hide:new Set([3])};
+function pageTable(t,ms){const rv=new Set();ms=[...new Set(ms)].sort((a,b)=>musFr(a).localeCompare(musFr(b),'fr'));const html=()=>`<div class="tblTop"><span class="mut">Colonnes à cacher :</span>${[[0,'Muscle'],...FLD.map(x=>[x[1],x[0]])].map(([i,l])=>`<button data-tc="${i}" class="${TBL.hide.has(i)?'on':''}">${l}</button>`).join('')}<span class="sp"></span><button class="on" data-act="tq">M'interroger</button></div>
+   <div class="tblW"><table class="tbl"><thead><tr><th>Muscle</th>${FLD.map(x=>`<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${ms.map((m,r)=>`<tr>${[0,...FLD.map(x=>x[1])].map(i=>{const k=r+'.'+i,h=TBL.hide.has(i)&&!rv.has(k);return`<td data-l="${i?FLD[i-1][0]:''}" ${TBL.hide.has(i)?`data-rv="${k}"`:''} class="${i?'':'nm'}${h?' hd':''}">${h?'<i>?</i>':`<span>${esc(i?m[i]:musFr(m))}</span>`}${!i?`<button class="eye" data-mu="${r}" title="Voir en 3D"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.500 7 9.500 7-3.500 7-9.500 7-9.500-7-9.500-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return{t:t+' · muscles',secs:[{html}],on:(a,e)=>{if(a==='tq'){const K=ms.flatMap(m=>[1,2,3,4].map(i=>'fi|'+m[0]+'|'+i));studyStart(K,{title:t+' · Fiches',keys:K,mode:'fact',n:16})}},
+   tap:e=>{let b=e.target.closest('[data-tc]');if(b){const i=+b.dataset.tc;TBL.hide.has(i)?TBL.hide.delete(i):TBL.hide.add(i);rv.clear();navRender(true);return true}
+    b=e.target.closest('[data-mu]');if(b){openMus(ms[+b.dataset.mu]);return true}b=e.target.closest('[data-rv]');if(b){const k=b.dataset.rv;rv.has(k)?rv.delete(k):rv.add(k);navRender(true);return true}return false}}}
+async function openMus(m){try{await loadSys(SYSID.muscles)}catch{return}const p=musParts(m)[0];if(p)viewPart(SYSID.muscles,p,musParts(m).concat(nearBones(musParts(m))),'ctx')}
+async function openKey(k){try{await needSys([k])}catch{return}const it=itemOf(k);if(!it)return;if(it.kind==='l'){viewPart(SYSID.squelette,it.bone,[it.bone],'lm');selectLm(it.idx,true);return}
+  const sc=sceneOf(itemOf(pkey(it.p))||it);viewPart(it.p.sys,it.p,sc.ps||[it.p],'ctx')}
+// ---- page d'une zone : tout ce qui la compose, à explorer, légender, apprendre
+const zoneSys=V=>(V[1].sph?['squelette','articulations','muscles','vaisseaux','nerfs']:V[1].box?['squelette','articulations','muscles','visceres','vaisseaux','nerfs']:V[1].sys||['squelette','articulations']).filter(i=>SYSID[i]);
+function zoneParts(V,id){const s=SYSID[id],z=viewZone(V);if(!z||s.state!=='ready')return[];return uniq(s.parts.filter(p=>!p.ins&&!p.decor&&!defHidden(p)&&p.side!=='l'&&p.fr&&!/^\?/.test(p.base)&&z(p)))}
+async function openZone(V){const ids=zoneSys(V);if(ids.some(i=>SYSID[i].state!=='ready'))toast('Chargement de la zone…');for(const i of ids)try{await loadSys(SYSID[i])}catch{return}navPush(pageZone(V))}
+function pageZone(V){const ids=zoneSys(V),P=ids.map(i=>[i,zoneParts(V,i)]).filter(x=>x[1].length),ms=[...new Set((P.find(x=>x[0]==='muscles')||[0,[]])[1].map(ficheOf).filter(Boolean))];
+  const lm=(P.find(x=>x[0]==='squelette')||[0,[]])[1].filter(p=>(CAT.landmarks[p.name]||[]).length>=4),keys=P.flatMap(x=>x[1].slice().sort(rankP).map(pkey));
+  const html=()=>{const b=barOf(keys);return`<div class="zone"><div class="big">${barHtml(b)}<div class="mut">${keys.length} structures · ${b.c[3]} acquises · ${b.c[1]+b.c[2]} en cours</div></div>
+    <div class="acts2">${act('plate','Planche légendée','la zone en 3D avec les noms','on')}${act('mute','Planche muette','retrouve les noms, vérifie d\'un appui')}${act('learn','Apprendre la zone','nouveautés et révisions mélangées')}${ms.length?act('tab','Tableau des muscles',ms.length+' muscles, colonnes à cacher'):''}${act('exam','Examen','20 questions, note sur 20')}</div></div>`};
+  const secs=[{html}];for(const [id,ps] of P){const kk=ps.map(pkey);secs.push({html:()=>`<h2>${esc(SHORT[id]||SYSID[id].label)}<small>${ps.length}</small><button class="lk" data-zs="${id}">Voir en 3D</button></h2>${rowsHtml(kk)}`})}
+  if(lm.length)secs.splice(2,0,{t:'Reliefs osseux',cards:lm.map(p=>({t:title(p),sub:CAT.landmarks[p.name].length+' reliefs',k:'p'+p.id,ps:[p],keys:CAT.landmarks[p.name].map((L,i)=>lmKey(p,i)),go:()=>navPush(pageBone(SYSID.squelette,p,regParts(SYSID.squelette,regOf(p))))}))});
+  const show=(s,mute)=>{const v={...V[1],sys:s,wide:1.3};navClose();applyView([V[0],v]).then(()=>legSet(true,{mute}))};
+  const base=ids.includes('muscles')?['squelette','muscles']:ids;
+  return{t:V[0],secs,on:a=>{if(a==='plate')show(base,false);else if(a==='mute')show(base,true);else if(a==='learn')studyStart(keys,{title:V[0],keys,back:'atlas'});else if(a==='exam')studyStart(keys,{title:V[0]+' · Examen',keys,mode:'exam',n:20,back:'atlas'});else if(a==='tab')navPush(pageTable(V[0],ms))},
+   tap:e=>{const b=e.target.closest('[data-zs]');if(!b)return false;const id=b.dataset.zs;show([...new Set(['squelette',id])],false);return true}}}
+function navCard(c,i){const mb=c.keys&&c.keys.length?barOf(c.keys):null,sc=mb&&mb.n&&mb.c[0]<mb.n?`<em class="sc ${mb.pc>=80?'ok':'nw'}">${mb.pc} %</em>`:'';
+  return`<button class="ncard${c.quiz?' qz':''}" data-i="${i}">${sc}<img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-th="${i}"><span>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:''}</span>${mb&&mb.c[0]<mb.n?barHtml(mb):''}</button>`}
+const passF=c=>{if(!c.quiz||NAV.mode!=='quiz'||NAV.f==='all'||!c.keys)return true;const b=barOf(c.keys);return NAV.f==='todo'?b.c[0]===b.n:NAV.f==='redo'?c.keys.some(isDue):b.pc>=80};
 const SEG=(attr,cur,opts)=>`<div class="seg">${opts.map(([k,l])=>`<button data-${attr}="${k}" class="${cur===k?'on':''}">${l}</button>`).join('')}</div>`;
-function quizHead(){const ids=Object.keys(PQB).filter(k=>k.startsWith('ty|')===(NAV.qm==='type')),n=ids.length,ok=ids.filter(k=>PQB[k]>=80).length,avg=n?Math.round(ids.reduce((a,k)=>a+PQB[k],0)/n):0;
-  return`<div class="qh"><div class="qhStats"><div><b>${n}</b><span>quiz faits</span></div><div><b>${ok}</b><span>maîtrisés</span></div><div><b>${n?avg+' %':'—'}</b><span>score moyen</span></div></div>
-  <div class="qhOpts"><label><span>Mode</span>${SEG('nm',NAV.qm,[['pin','Désigner'],['type','Écrire le nom']])}</label><label><span>Afficher</span>${SEG('nf',NAV.f,[['all','Tous'],['todo','À faire'],['redo','À revoir'],['ok','Maîtrisés']])}</label></div>
-  ${NAV.last?`<button class="qhLast" data-nh="last">▶ Reprendre « ${esc(NAV.last.title)} »</button>`:''}</div>`}
-function navRender(){const pg=NAV.stack[NAV.stack.length-1],el=$('#nav');if(!pg){el.classList.remove('on');NAV.on=false;document.body.classList.remove('innav');return}
-  NAV.cards=[];const q=norm(NAV.q);let h=pg.head&&NAV.mode==='quiz'?quizHead():'';
-  for(const sec of pg.secs){const cs=sec.cards.filter(c=>(!q||norm(c.t+' '+(c.la||'')+' '+(c.sub||'')).includes(q))&&passF(c));if(!cs.length)continue;h+=`<h2>${esc(sec.t)}${sec.n?`<small>${sec.n}</small>`:''}</h2><div class="ngrid ${NAV.grid?'':'list'}">${cs.map(c=>navCard(c,NAV.cards.push(c)-1)).join('')}</div>`}
-  $('#navTitle').textContent=pg.t;$('#navBody').innerHTML=h+(NAV.cards.length?'':'<div class="note">Aucun résultat'+(NAV.f!=='all'&&NAV.mode==='quiz'?' pour ce filtre':'')+'.</div>');$('#navBody').scrollTop=pg.sc||0;
+const quizFilt=()=>`<div class="qfl">${SEG('nf',NAV.f,[['all','Toutes'],['todo','À découvrir'],['redo','À revoir'],['ok','Maîtrisées']])}</div>`;
+function navRender(keep){if(keep&&NAV.stack.length)NAV.stack[NAV.stack.length-1].sc=$('#navBody').scrollTop;const pg=NAV.stack[NAV.stack.length-1],el=$('#nav');if(!pg){el.classList.remove('on');NAV.on=false;document.body.classList.remove('innav');return}
+  NAV.cards=[];const q=norm(NAV.q);let h=pg.filt&&NAV.mode==='quiz'?quizFilt():'';
+  for(const sec of pg.secs){if(sec.html){if(!q)h+=sec.html();continue}const cs=sec.cards.filter(c=>(!q||norm(c.t+' '+(c.la||'')+' '+(c.sub||'')).includes(q))&&passF(c));if(!cs.length)continue;h+=`<h2>${esc(sec.t)}${sec.n?`<small>${sec.n}</small>`:''}</h2><div class="ngrid ${NAV.grid?'':'list'}">${cs.map(c=>navCard(c,NAV.cards.push(c)-1)).join('')}</div>`}
+  $('#nav').classList.toggle('nocard',!NAV.cards.length&&!q);$('#navTitle').textContent=pg.t;$('#navBody').innerHTML=h+(NAV.cards.length||h?'':'<div class="note">Aucun résultat'+(NAV.f!=='all'&&NAV.mode==='quiz'?' pour ce filtre':'')+'.</div>');$('#navBody').scrollTop=pg.sc||0;
   $$('#navTabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===NAV.mode));$('#navGrid').textContent=NAV.grid?'☰':'▦';
   NAV.cards.forEach((c,i)=>{const im=$(`#navBody [data-th="${i}"]`);if(TH.has(c.k))im.src=TH.get(c.k);else if(c.ps&&c.ps.length)thumb(c.k,c.ps,im,c.ctx,c.gh);else if(c.sys){im.classList.add('ld');bgLoad(c.sys)}else im.classList.add('noth')})}
 let bgChain=Promise.resolve();const bgSeen=new Set();
 function bgLoad(s){if(bgSeen.has(s))return;bgSeen.add(s);bgChain=bgChain.then(()=>loadSys(s)).then(()=>{if(NAV.on){if(NAV.stack[0])NAV.stack[0]=pageHome();if(NAV.stack.length===1)navRender()}}).catch(()=>{})}
 function navOpen(mode){if(Q.on||PQ.on)return;document.body.classList.add('innav');if(mode)NAV.mode=mode;NAV.on=true;NAV.q='';$('#navSearch').value='';$('#nav').classList.add('on');NAV.stack=[];navPush(pageHome())}
 function navPush(pg){const cur=NAV.stack[NAV.stack.length-1];if(cur)cur.sc=$('#navBody').scrollTop;NAV.stack.push(pg);navRender()}
-function navBack(){NAV.stack.pop();NAV.q='';$('#navSearch').value='';navRender()}
+function navBack(){NAV.stack.pop();if(NAV.stack.length===1)NAV.stack[0]={...pageHome(),sc:NAV.stack[0].sc};NAV.q='';$('#navSearch').value='';navRender()}
 function navClose(){NAV.stack=[];navRender()}
+// une structure appartient à une zone si sa surface (et non sa boîte) passe près du centre
+function nearPt(p,c,r){pbox(p);if(p.box.distanceToPoint(c)>r)return false;for(const m of p.meshes){const P=m.geometry.attributes.position,st=Math.max(1,P.count/1500|0);for(let i=0;i<P.count;i+=st)if(_v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld).distanceToSquared(c)<r*r)return true}return false}
 function viewZone(V){const v=V[1];let c=null;if(v.sph){const b=parts.find(p=>p.name===v.sph[0]);if(!b)return null;pbox(b);c=new THREE.Vector3((b.box.min.x+b.box.max.x)/2,(v.sph[1]?b.box.max.y-.02:b.box.min.y)+(v.sph[3]||0),(b.box.min.z+b.box.max.z)/2+(v.sph[4]||0))}
-  return p=>{pbox(p);if(c&&p.sys.id==='muscles'&&EXM.test(p.name))return false;return c?(p.box.distanceToPoint(c)<v.sph[2]*.5||p.center.distanceTo(c)<v.sph[2]):v.box?(p.center.y>=v.box[0]*SCL&&p.center.y<=v.box[1]*SCL&&(!v.ax||Math.abs(p.center.x)<v.ax)):v.re.test(p.name)}}
+  return p=>{pbox(p);if(c&&p.sys.id==='muscles'&&EXM.test(p.name))return false;return c?nearPt(p,c,v.sph[2]*.62):v.box?(p.center.y>=v.box[0]*SCL&&p.center.y<=v.box[1]*SCL&&(!v.ax||Math.abs(p.center.x)<v.ax)):v.re.test(p.name)}}
 function zoneCard(V){const v=V[1],ids=v.sys||['squelette','articulations'],ss=ids.map(id=>SYSID[id]).filter(Boolean),wait=ss.find(x=>x.state!=='ready'),sub=ss.map(x=>SHORT[x.id]||x.label).join(' · ').replace('Système squelettique','Os');
   let ps=null;if(!wait){const z=viewZone(V);if(z){ps=[];for(const x of ss)for(const p of x.parts)if(!p.ins&&p.side!=='l'&&!defHidden(p)&&z(p))ps.push(p)}}
-  return{t:V[0],sub,k:'v|'+V[0],ps,sys:wait,go:()=>{navClose();applyView(V)}}}
-function pageHome(){const qz=NAV.mode==='quiz',extra=qz?[{t:'Autres quiz',cards:MODES.map(m=>({t:m[1],sub:m[2],col:'var(--panel3)',go:()=>{navClose();Q.mode=m[0];quizStart()}}))}]:[];
-  const bySys=NSYS.map(([id,lab])=>{const s=SYSID[id],rd=s.state==='ready';return{t:qz?lab:lab+' · par région',cards:NREG.map(([r,rl])=>{const ps=rd?regParts(s,r):null;let sub='',prog='';
-      if(rd&&ps.length){if(qz){const Q2=quizSets(s,r),n=Q2.sets.length,d=Q2.sets.filter(x=>PQB[x.id]!==undefined).length,gs=new Set(Q2.sets.map(x=>x.g)).size;sub=n+' quiz · '+gs+' groupe'+(gs>1?'s':'');if(d)prog=d+' / '+n}else sub=ps.length+' structures'}
-      return{t:rl,sub,prog,k:id+'|'+r,ps,ctx:id!=='squelette'&&rd?regParts(SYSID.squelette,r):null,sys:s,go:async()=>{toast('Chargement…');try{await loadSys(s)}catch{return}navPush(pageRegion(s,r,rl))}}}).filter(c=>!c.ps||c.ps.length)}});
-  if(qz)return{t:'Quiz',head:true,secs:bySys.concat(extra)};
-  const zones=VIEWS.map(g=>({t:g[0],cards:g[1].map(zoneCard)}));
+  const zs=zoneSys(V),zk=zs.every(i=>SYSID[i].state==='ready')?zs.flatMap(i=>zoneParts(V,i).map(pkey)):null;return{t:V[0],sub:zk?zk.length+' structures':sub,k:'v|'+V[0],ps,sys:wait,keys:zk,go:()=>openZone(V)}}
+function pageHome(){const qz=NAV.mode==='quiz';
+  const bySys=NSYS.filter(x=>SYSID[x[0]]).map(([id,lab])=>{const s=SYSID[id],rd=s.state==='ready';return{t:lab,cards:NREG.map(([r,rl])=>{const ps=rd?regParts(s,r):null,ks=rd?setKeys(id+'|'+r):null;let sub='';
+      if(rd&&ps.length){const n=quizSets(s,r).sets.length;sub=qz?n+' série'+(n>1?'s':'')+' · '+ks.length+' structures':ks.length+' structures'}
+      return{t:rl,sub,k:id+'|'+r,ps,keys:ks,ctx:id!=='squelette'&&rd?regParts(SYSID.squelette,r):null,sys:s,go:async()=>{toast('Chargement…');try{await loadSys(s)}catch{return}$('#toast').style.display='none';navPush(pageRegion(s,r,rl))}}}).filter(c=>!c.ps||c.ps.length)}});
+  if(qz)return{t:'Quiz',secs:[{html:quizHomeHtml}].concat(NAV.last?[{html:()=>`<button class="qhLast" data-act="last">Reprendre « ${esc(NAV.last.title)} »</button>`}]:[],bySys),on:a=>{
+    if(a==='daily')dailyStart();else if(a==='more')dailyStart(10);else if(a==='prog'){navPush(pageProg());Promise.all(PROG.sets.map(i=>loadSys(SYSID[keySys(i)]))).then(()=>NAV.on&&navRender(true)).catch(()=>{})}
+    else if(a==='weak'){const w=weakKeys().slice(0,20);needSys(w).then(()=>sesStart({title:'Points faibles',keys:shuffle(w.filter(itemOf)),fresh:[],mode:'mix'})).catch(()=>{})}
+    else if(a==='exam'){toast('Préparation de l\'examen…');needSys(PROG.sets).then(()=>{let ks=PROG.sets.flatMap(setKeys).filter(k=>!SUSP[k]);const kn=ks.filter(seen);if(kn.length>=20)ks=kn;studyStart(ks,{title:'Examen blanc',keys:ks,mode:'exam',n:20})}).catch(()=>{})}
+    else if(a==='last')navPush(pageSerie(NAV.last))}};
+  const zones=VIEWS.map(g=>({t:g[0].replace(' (côté droit)',''),cards:g[1].map(zoneCard)}));
   zones.push({t:'Mes vues',cards:MYV.map(v=>({t:v.n,col:'var(--panel3)',go:()=>{navClose();loadView(v)}})).concat([{t:'+ Enregistrer la vue actuelle',col:'var(--panel3)',go:()=>{saveView();navClose()}}])});
-  return{t:'Atlas d\'anatomie',secs:zones.concat(bySys.map(x=>({...x,t:x.t})))}}
+  return{t:'Atlas',secs:zones.concat(bySys)}}
 function uniq(ps){const m=new Map();for(const p of ps){if(p.side==='l')continue;if(!m.has(p.base))m.set(p.base,p)}return[...m.values()].sort((a,b)=>title(a).localeCompare(title(b),'fr'))}
 const chunks=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));if(o.length>1&&o[o.length-1].length<4)o[o.length-2].push(...o.pop());return o};
 const regPred=r=>p=>regOf(p)===r&&!((r==='ms'||r==='mi')&&p.side==='l');
 function quizCard(s,r,rl,q){const bone=s.id==='squelette',cx=ctxOf(s,q.c),names=q.c.slice(0,3).map(title).join(', ')+(q.c.length>3?'…':'');
-  return{t:q.t,sub:q.c.length+' structures : '+names,k:'q'+q.id,ps:q.c,ctx:bone?null:cx.solid,gh:cx.gh,quiz:{id:q.id},go:()=>pqStart({id:q.id,title:rl+' · '+q.t,sys:s,ctx:bone?regParts(s,r):q.c.concat(cx.solid),gh:cx.gh,parts:q.c})}}
+  return{t:q.t,sub:q.c.length+' structures : '+names,k:'q'+q.id,ps:q.c,ctx:bone?null:cx.solid,gh:cx.gh,quiz:{id:q.id},keys:q.c.map(pkey),go:()=>navPush(pageSerie({id:q.id,k:'q'+q.id,title:rl+' · '+q.t,sys:s,ctx:bone?regParts(s,r):q.c.concat(cx.solid),gh:cx.gh,parts:q.c}))}}
 function pageRegion(s,r,rl){const ps=regParts(s,r),us=uniq(ps),bone=s.id==='squelette',secs=[],rb=bone?[]:regParts(SYSID.squelette,r);
   if(NAV.mode==='atlas'){secs.push({t:'Vues',cards:[{t:'Survol',sub:ps.length+' structures',k:s.id+'|'+r,ps,ctx:rb,go:()=>viewSet(s,ps.concat(rb),rl,regPred(r))}]});
     for(const [g,c] of groupsOf(s,r,us)){const cx=bone?null:nearBones(c),cards=c.length>1?[{t:'Vue du groupe',sub:c.length+' structures',k:'g'+s.id+r+g,ps:c,ctx:cx,go:()=>viewSet(s,c.concat(cx||[]),g,boxPred(c))}]:[];
-      secs.push({t:g,n:c.length,cards:cards.concat(c.sort((a,b)=>title(a).localeCompare(title(b),'fr')).map(p=>({t:title(p),la:p.la,k:(bone?'p':'x')+p.id,ps:[p],...(bone?{}:(cx=>({ctx:cx.solid,gh:cx.gh}))(ctxOf(s,[p]))),go:()=>bone?navPush(pageBone(s,p,ps)):viewPart(s,p,c.concat(cx||[]),'ctx')})))})}}
+      secs.push({t:g,n:c.length,cards:cards.concat(c.sort((a,b)=>title(a).localeCompare(title(b),'fr')).map(p=>({t:title(p),la:p.la,keys:[pkey(p)],k:(bone?'p':'x')+p.id,ps:[p],...(bone?{}:(cx=>({ctx:cx.solid,gh:cx.gh}))(ctxOf(s,[p]))),go:()=>bone?navPush(pageBone(s,p,ps)):viewPart(s,p,c.concat(cx||[]),'ctx')})))})}}
   else{const Q2=quizSets(s,r),gm=new Map();for(const q of Q2.sets){if(!gm.has(q.g))gm.set(q.g,[]);gm.get(q.g).push(q)}
     const allC=bone?null:nearBones(Q2.pool);
-    secs.push({t:'Quiz : '+rl,n:Q2.sets.length+' séries · '+gm.size+' groupes',cards:[{t:'Défi · 15 au hasard',sub:'tirées de toute la région ('+Q2.pool.length+')',k:s.id+'|'+r,ps,ctx:rb,quiz:{id:'defi|'+s.id+'|'+r},go:()=>{const c=shuffle(Q2.pool.slice()).slice(0,15),cx=ctxOf(s,c);pqStart({id:'defi|'+s.id+'|'+r,title:rl+' · Défi',sys:s,ctx:bone?ps:c.concat(cx.solid),gh:cx.gh,parts:c})}}]
-      .concat(Q2.pool.length<=40?[{t:'Toute la région',sub:Q2.pool.length+' structures',k:s.id+'|'+r,ps,ctx:rb,quiz:{id:'all|'+s.id+'|'+r},go:()=>pqStart({id:'all|'+s.id+'|'+r,title:rl+' · Toute la région',sys:s,ctx:bone?ps:Q2.pool.concat(allC),gh:[],parts:Q2.pool})}]:[])
-      .concat(Q2.sets.map(q=>quizCard(s,r,rl,q)))});
-    if(bone){const lb=us.filter(p=>(CAT.landmarks[p.name]||[]).length>=4);if(lb.length)secs.push({t:'Repères osseux',cards:lb.flatMap(p=>chunks(CAT.landmarks[p.name].map((L,i)=>i),12).map((c,i,a)=>({t:title(p)+lmPart(i,a.length),sub:lmSub(p,c),k:'p'+p.id,ps:[p],quiz:{id:'lm|'+p.base+'|'+i},go:()=>pqStart({id:'lm|'+p.base+'|'+i,title:title(p)+' · reliefs'+lmPart(i,a.length),sys:s,bone:p,lm:c})})))})}}
-  return{t:s.label+' › '+rl,head:NAV.mode==='quiz',secs}}
+    const fm=s.id==='muscles'?[...new Set(us.map(ficheOf).filter(Boolean))]:[];secs.push({t:rl,n:Q2.sets.length+' séries',cards:[{t:'Défi · 15 au hasard',sub:'tirées de toute la région ('+Q2.pool.length+')',k:s.id+'|'+r,ps,ctx:rb,go:()=>{const c=shuffle(Q2.pool.slice()).slice(0,15),cx=ctxOf(s,c);navPush(pageSerie({k:s.id+'|'+r,id:'defi|'+s.id+'|'+r,title:rl+' · Défi',sys:s,ctx:bone?ps:c.concat(cx.solid),gh:cx.gh,parts:c}))}}]
+      .concat(Q2.pool.length<=40?[{t:'Toute la région',sub:Q2.pool.length+' structures',k:s.id+'|'+r,ps,ctx:rb,keys:Q2.pool.map(pkey),go:()=>navPush(pageSerie({k:s.id+'|'+r,id:'all|'+s.id+'|'+r,title:rl+' · Toute la région',sys:s,ctx:bone?ps:Q2.pool.concat(allC),gh:[],parts:Q2.pool}))}]:[])
+      .concat(fm.length?[{t:'Tableau des muscles',sub:fm.length+' fiches à trous',k:s.id+'|'+r,ps,ctx:rb,go:()=>navPush(pageTable(rl,fm))}]:[]).concat(Q2.sets.map(q=>quizCard(s,r,rl,q)))});
+    if(bone){const lb=us.filter(p=>(CAT.landmarks[p.name]||[]).length>=4);if(lb.length)secs.push({t:'Repères osseux',cards:lb.flatMap(p=>chunks(CAT.landmarks[p.name].map((L,i)=>i),12).map((c,i,a)=>({t:title(p)+lmPart(i,a.length),sub:lmSub(p,c),k:'p'+p.id,ps:[p],quiz:{id:'lm|'+p.base+'|'+i},keys:c.map(j=>lmKey(p,j)),go:()=>navPush(pageSerie({id:'lm|'+p.base+'|'+i,k:'p'+p.id,title:title(p)+' · reliefs'+lmPart(i,a.length),sys:s,bone:p,lm:c}))})))})}}
+  return{t:(SHORT[s.id]||s.label)+' › '+rl,filt:true,secs}}
 function pageBone(s,p,ctx){const lm=CAT.landmarks[p.name]||[],v=[{t:'Survol',sub:'dans sa région',k:'c'+p.id,ps:ctx,go:()=>viewPart(s,p,ctx,'ctx')},{t:'Os isolé',k:'p'+p.id,ps:[p],go:()=>viewPart(s,p,ctx,'iso')}];
-  if(lm.length)v.push({t:'Repères d\'os',sub:lm.length+' reliefs',k:'p'+p.id,ps:[p],go:()=>viewPart(s,p,ctx,'lm')});
-  const secs=[{t:title(p),cards:v}];if(lm.length>=4)secs.push({t:'Quiz',cards:chunks(lm.map((L,i)=>i),12).map((c,i,a)=>({t:'Reliefs'+lmPart(i,a.length),sub:lmSub(p,c),k:'p'+p.id,ps:[p],quiz:{id:'lm|'+p.base+'|'+i},go:()=>pqStart({id:'lm|'+p.base+'|'+i,title:title(p)+' · reliefs'+lmPart(i,a.length),sys:s,bone:p,lm:c})}))});
+  if(lm.length)v.push({t:'Reliefs osseux',sub:lm.length+' reliefs nommés',k:'p'+p.id,ps:[p],go:()=>viewPart(s,p,ctx,'lm')});
+  const secs=[{t:title(p),cards:v}];if(lm.length>=4)secs.push({t:'Quiz',cards:chunks(lm.map((L,i)=>i),12).map((c,i,a)=>({t:'Reliefs'+lmPart(i,a.length),sub:lmSub(p,c),k:'p'+p.id,ps:[p],quiz:{id:'lm|'+p.base+'|'+i},keys:c.map(j=>lmKey(p,j)),go:()=>navPush(pageSerie({id:'lm|'+p.base+'|'+i,k:'p'+p.id,title:title(p)+' · reliefs'+lmPart(i,a.length),sys:s,bone:p,lm:c}))}))});
   return{t:title(p),secs}}
 const lmPart=(i,n)=>n<2?'':n===2?[' · moitié supérieure',' · moitié inférieure'][i]:n===3?[' · tiers supérieur',' · tiers moyen',' · tiers inférieur'][i]:' · partie '+(i+1)+'/'+n;
 const lmSub=(p,c)=>{const L=CAT.landmarks[p.name];return c.length+' reliefs : '+c.slice(0,3).map(i=>L[i].fr||L[i].en).join(', ')+'…'};
@@ -1301,13 +1508,13 @@ function viewSet(s,ps,lab,f){pushUndo();showSet(s,ps);navClose();setCurv(lab,f||
 function viewPart(s,p,ctx,mode){pushUndo();showSet(s,mode==='ctx'?ctx:[p]);navClose();setCurv(title(p),mode==='ctx'?boxPred(ctx,.01):boxPred([p]));select(p);if(mode==='lm'){openLm(p);card()}focusSel();toast(title(p)+(mode==='lm'?' · Repères d\'os':mode==='iso'?' · isolé':' · Survol'))}
 // quiz à pastilles ou au survol : on clique la pastille (ou la structure éclairée sous le pointeur) du nom demandé
 const ZONE=new THREE.Color(0x86c4e4);
-function pqStart(def){if(NAV.qm==='type'&&!PQ.on){tyStart(def);return}navClose();NAV.last=def;PQ.def=def;PQ.snap=PQ.on?PQ.snap:snap();PQ.cam=PQ.on?PQ.cam:[camera.position.clone(),controls.target.clone()];pqClear();
+function pqStart(def){navClose();NAV.last=def;PQ.def=def;PQ.snap=PQ.on?PQ.snap:snap();PQ.cam=PQ.on?PQ.cam:[camera.position.clone(),controls.target.clone()];pqClear();
   const s=def.sys,hov=PQ.mode==='hover',dir=new THREE.Vector3(0,.1,1).normalize(),rcq=new THREE.Raycaster();rcq.firstHitOnly=true;PQ.items=[];PQ.hv=-1;PQ.errs=new Set();
   if(def.bone){showSet(s,[def.bone]);openLm(def.bone);const L=LM.list.slice();closeLm();
-    for(const i of def.lm){const l=L[i];PQ.items.push({fr:l.fr||l.en,la:l.la,pos:l.s.clone().addScaledVector(l.n,.001),s:l.s.clone(),n:l.n.clone(),r:hov?Math.max(l.r,.008):l.r,col:hov?ZONE.clone():l.col.clone(),part:def.bone,css:l.css,li:i})}
+    for(const i of def.lm){const l=L[i];PQ.items.push({key:lmKey(def.bone,i),fr:l.fr||l.en,la:l.la,pos:l.s.clone().addScaledVector(l.n,.001),s:l.s.clone(),n:l.n.clone(),r:hov?Math.max(l.r,.008):l.r,col:hov?ZONE.clone():l.col.clone(),part:def.bone,css:l.css,li:i})}
     PQ.items.forEach((it,k)=>{if(k>=64)return;LMU.uLmP.value[k].copy(it.s);LMU.uLmN.value[k].copy(it.n);LMU.uLmC.value[k].set(it.col.r,it.col.g,it.col.b);LMU.uLmR.value[k]=it.r});LMU.uLmCount.value=Math.min(64,PQ.items.length);LMU.uLmSel.value=-1;
     for(const m of def.bone.meshes){m.material.userData.halo=true;m.material.needsUpdate=true}PQ.haloB=def.bone}
-  else{showSet(s,def.ctx,def.gh||[]);for(const p of def.parts){pbox(p);const o=p.center.clone().addScaledVector(dir,p.radius+.3);rcq.set(o,dir.clone().negate());const h=rcq.intersectObjects(p.meshes,false)[0];PQ.items.push({fr:title(p),la:p.la,pos:h?h.point.clone().addScaledVector(dir,.001):p.center.clone(),part:p})}
+  else{showSet(s,def.ctx,def.gh||[]);for(const p of def.parts){pbox(p);const o=p.center.clone().addScaledVector(dir,p.radius+.3);rcq.set(o,dir.clone().negate());const h=rcq.intersectObjects(p.meshes,false)[0];PQ.items.push({key:pkey(p),fr:title(p),la:p.la,pos:h?h.point.clone().addScaledVector(dir,.001):p.center.clone(),part:p})}
     PQ.tinted=[];const keys=[...new Set(def.ctx.map(colKey))].sort();if(s.id==='squelette'&&PQ.mode!=='type')def.ctx.forEach(p=>{const c=new THREE.Color(QPAL[keys.indexOf(colKey(p))%QPAL.length]);for(const m of p.meshes){const u=m.material.userData;if(/Cartilage|Teeth|Tendon/.test(p.mat)&&p.meshes.length>1)continue;u.base0=u.base0||u.base.clone();u.base.copy(c)}PQ.tinted.push(p);apply(p)})}
   const ty=PQ.mode==='type';PQ.pins=hov||ty?[]:PQ.items.map((it,i)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:pqTex(it.css||'#ffffff'),depthTest:false,depthWrite:false,sizeAttenuation:false,transparent:true}));sp.position.copy(it.pos);sp.renderOrder=30;sp.userData.i=i;pinG.add(sp);return sp});
   PQ.on=true;INPQ=true;PQ.ok=PQ.ko=0;PQ.queue=shuffle(PQ.items.map((_,i)=>i));PQ.started=false;PQ.t=null;if(ty&&!def.bone){PQ.ghosted=def.ctx.concat(def.gh||[]).filter(p=>p.sys.on&&!p.hidden);for(const p of PQ.ghosted){p.ghost=true;p.cg=true;apply(p)}}document.body.classList.add('inpq');document.body.classList.toggle('pqty',ty);$('#card').classList.remove('on');canvas.style.cursor='';
@@ -1336,11 +1543,12 @@ function pqMark(i,ok){const it=PQ.items[i],sp=PQ.pins[i],bone=!!PQ.def.bone;
     else if(!bone&&!sp){const p=it.part;p.flash=-1;apply(p);setTimeout(()=>{p.flash=0;apply(p)},450)}}
   invalidate()}
 function pqClick(h){if(!PQ.started||!h||h.pq===undefined||!PQ.queue.length)return;const want=PQ.queue[0],i=h.pq;
+  {const w=PQ.items[want];if(!w.gr){w.gr=true;learn(w.key,i===want,{conf:i===want?null:PQ.items[i].key})}}
   if(i===want){PQ.ok++;PQ.queue.shift();pqMark(i,true);if(PQ.hv===i){PQ.hv=-1;if(PQ.def.bone)LMU.uLmSel.value=-1;else setHover(null)}}
   else{PQ.ko++;PQ.errs.add(want);pqMark(i,false);PQ.queue.push(PQ.queue.shift());toast('Non : c\'était « '+PQ.items[i].fr+' »')}
   pqNext()}
 function pqNext(){invalidate();if(!PQ.queue.length){const pc=Math.round(PQ.ok/Math.max(1,PQ.ok+PQ.ko)*100);PQB[PQ.def.id]=Math.max(PQB[PQ.def.id]||0,pc);LS.set('pq',PQB);pqPaint(true)}else pqPaint()}
-function pqSkip(){if(!PQ.started||!PQ.queue.length)return;const w=PQ.queue.shift();PQ.ko++;PQ.errs.add(w);const it=PQ.items[w];toast('C\'était ici : « '+it.fr+' »');
+function pqSkip(){if(!PQ.started||!PQ.queue.length)return;const w=PQ.queue.shift();PQ.ko++;PQ.errs.add(w);const it=PQ.items[w];if(!it.gr){it.gr=true;learn(it.key,false)}toast('C\'était ici : « '+it.fr+' »');
   if(PQ.def.bone){LMU.uLmSel.value=w;flyTo(it.s,Math.max(PQ.def.bone.radius*.5,.03),it.n,450);setTimeout(()=>{LMU.uLmSel.value=-1;invalidate()},1400)}else{const p=it.part;p.flash=-1;apply(p);setTimeout(()=>{p.flash=0;apply(p)},1200)}
   PQ.queue.push(w);pqNext()}
 function pqErrs(){const d=PQ.def,ix=[...PQ.errs];if(!ix.length)return;
@@ -1354,16 +1562,19 @@ function pqQuit(toNav){pqClear();PQ.on=INPQ=false;document.body.classList.remove
 $('#pqTop').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;if(b.dataset.p==='quit')pqQuit(true);else pqStart(PQ.def)});
 $('#pq').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;
   if(a==='go'){PQ.started=true;pqPaint()}else if(a==='skip')pqSkip();else if(a==='errs')pqErrs();else if(a==='quit')pqQuit();else if(a==='nav')pqQuit(true);else pqStart(PQ.def)});
-$('#navBody').addEventListener('click',e=>{const f=e.target.closest('[data-nf]'),m=e.target.closest('[data-nh]');
+$('#navBody').addEventListener('click',e=>{const f=e.target.closest('[data-nf]');
   if(f){NAV.f=f.dataset.nf;navRender();return}
-  const qm=e.target.closest('[data-nm]');if(qm){NAV.qm=qm.dataset.nm;LS.set('qm',NAV.qm);navRender();return}
-  if(m){if(NAV.last)pqStart(NAV.last);return}
+  const pg=NAV.stack[NAV.stack.length-1];if(pg.tap&&pg.tap(e))return;if(progAct(e))return;
+  const ac=e.target.closest('[data-act]');if(ac&&pg.on){pg.on(ac.dataset.act,e);return}
+  const nk=e.target.closest('[data-nk]');if(nk){openKey(nk.dataset.nk);return}
+  const cp=e.target.closest('[data-cmp]');if(cp){const i=cp.dataset.cmp.indexOf('>');compareView(cp.dataset.cmp.slice(0,i),cp.dataset.cmp.slice(i+1));return}
   const b=e.target.closest('.ncard');if(b)NAV.cards[+b.dataset.i].go()});
+$('#navBody').addEventListener('change',e=>{if(e.target.id==='pgEx'){PROG.exam=e.target.value;LS.set('prog',PROG);toast(examLeft()?'Examen dans '+examLeft()+' jours : les révisions s\'adaptent':'Pas de date d\'examen')}});
 $('#navBackBtn').onclick=()=>NAV.stack.length>1?navBack():navClose();$('#navClose').onclick=navClose;$('#navGrid').onclick=()=>{NAV.grid=!NAV.grid;LS.set('navgrid',NAV.grid);navRender()};
 $('#navSearch').oninput=e=>{NAV.q=e.target.value;navRender()};$('#navSearch').addEventListener('keydown',e=>e.stopPropagation());
 $$('#navTabs button').forEach(b=>b.onclick=()=>{NAV.mode=b.dataset.m;const d=NAV.stack.length;NAV.stack=[];navPush(pageHome())});
 // ------------------------------------------------------------------ démarrage
-SYS.forEach(sysRow);
+SYORD.map(i=>SYSID[i]).filter(Boolean).forEach(sysRow);SYS.forEach(sysRow);
 $$('#sexSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.sex===SEX);b.onclick=()=>{if(b.dataset.sex!==SEX)setCfg('sex',b.dataset.sex)}});
 if(SEX==='f'){const o=$('#optList');if(o)o.style.display='none'}
 $('#curv button').onclick=()=>{setCurv();toast('Filtre de la vue retiré : les systèmes ajoutés s\'affichent en entier')};
@@ -1387,7 +1598,7 @@ if(innerWidth<900)leftOpen(false);
   if(!innerWidth||!innerHeight)await new Promise(r=>{const f=()=>{if(innerWidth&&innerHeight){removeEventListener('resize',f);r()}};addEventListener('resize',f)});resize();
   const b=visibleBox(),c=b.getCenter(new THREE.Vector3());controls.target.copy(c);camera.position.set(c.x,c.y,c.z+b.getSize(new THREE.Vector3()).length()/2/Math.sin(THREE.MathUtils.degToRad(15))*1.18/Math.min(1,camera.aspect*.8));
   ground.position.set(c.x,b.min.y-.002,c.z);ground.userData.ready=true;applyCfg();
-  sheetOffset();VO.x=VO.tx;VO.y=VO.ty;voSet();fitAll(new THREE.Vector3(0,0,1),1);invalidate();const sp=$('#splash');sp.style.opacity=0;setTimeout(()=>sp.remove(),520);
+  sheetOffset();VO.x=VO.tx;VO.y=VO.ty;voSet();fitAll(new THREE.Vector3(0,0,1),1);invalidate();const sp=$('#splash');sp.style.opacity=0;setTimeout(()=>sp.remove(),520);preload();
 })();
 // ------------------------------------------------------------------ quiz « Écrire le nom » (scène dédiée, légère)
 const tyScene=new THREE.Scene(),tyCam=new THREE.PerspectiveCamera(22,1,.01,20),tyPiv=new THREE.Group();tyScene.add(tyPiv);
@@ -1456,13 +1667,13 @@ const tyQK=id=>'ty|'+id;
 function tyStart(def){navClose();NAV.last=def;TY.def=def;if(!TY.on){TY.snap=snap();TY.cam=[camera.position.clone(),controls.target.clone()];TY.dpr=renderer.getPixelRatio()}
   const s=def.sys;let ctx,items=[];
   if(def.bone){showSet(s,[def.bone]);openLm(def.bone);const L=LM.list.slice();closeLm();ctx=[def.bone];TY.FB=pbox(def.bone).clone();
-    for(const i of def.lm){const l=L[i];items.push({fr:l.fr||l.en,la:l.la,s:l.s.clone(),n:l.n.clone(),r:Math.max(l.r||0,def.bone.radius*.07)})}}
+    for(const i of def.lm){const l=L[i];items.push({key:lmKey(def.bone,i),fr:l.fr||l.en,la:l.la,s:l.s.clone(),n:l.n.clone(),r:Math.max(l.r||0,def.bone.radius*.07)})}}
   else{const qb=new THREE.Box3();def.parts.forEach(p=>qb.union(pbox(p)));qb.expandByVector(qb.getSize(new THREE.Vector3()).multiplyScalar(.18));const ps=new Set(def.parts);TY.FB=qb.clone();
-    ctx=[...new Set(def.ctx.concat(def.gh||[],def.parts))].filter(p=>!p.ins&&!defHidden(p)&&(ps.has(p)||qb.containsPoint(pbox(p)&&p.center)));items=def.parts.map(p=>({fr:title(p),la:p.la,part:p}))}
+    ctx=[...new Set(def.ctx.concat(def.gh||[],def.parts))].filter(p=>!p.ins&&!defHidden(p)&&(ps.has(p)||qb.containsPoint(pbox(p)&&p.center)));items=def.parts.map(p=>({key:pkey(p),fr:title(p),la:p.la,part:p}))}
   TY.items=items;TY.order=shuffle(items.map((_,i)=>i));TY.cur=0;TY.pos=0;TY.anim=null;TY.ok=TY.ko=0;TY.errs=new Set();TY.st='start';TY.t=null;TY.keys=0;TY.t0=0;TY.yaw=TY.pitch=0;TY.calm=false;
   tyBuild(ctx,items);TY.on=true;document.body.classList.add('tyon');renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight,false);renderer.autoClear=false;
   tyUI()}
-function tyQuit(toNav){if(!TY.on)return;TY.on=false;document.body.classList.remove('tyon');$('#ty').classList.remove('on');tyPiv.clear();TY.M=null;
+function tyQuit(toNav){if(!TY.on)return;TY.on=false;renderer.setClearColor(0x000000,0);document.body.classList.remove('tyon');$('#ty').classList.remove('on');tyPiv.clear();TY.M=null;
   renderer.autoClear=true;renderer.setPixelRatio(TY.dpr||curDpr);renderer.setSize(innerWidth,innerHeight,false);renderer.setScissorTest(false);
   if(TY.snap)restore(TY.snap);if(TY.cam)tw={t0:performance.now(),ms:10,p0:camera.position.clone(),p1:TY.cam[0],q0:controls.target.clone(),q1:TY.cam[1]};invalidate();if(toNav)navOpen('quiz')}
 const tyL=c=>/[a-z0-9]/.test(tyF(c));
@@ -1476,7 +1687,7 @@ function tyKey(c){if(TY.st!=='run'||!TY.t||TY.busy)return;const t=TY.t;if(!c||c=
   tyPaint()}
 function tyHint(){const t=TY.t;if(TY.st!=='run'||!t||TY.busy)return;t.err++;t.pos++;tyNext();if(t.pos>=t.w.length){tyDone();return}tyPaint()}
 function tySkip(){const t=TY.t;if(TY.st!=='run'||!t||TY.busy)return;t.err=99;t.pos=t.w.length;tyDone()}
-function tyDone(){const t=TY.t,i=t.i;TY.busy=true;if(t.err===0){TY.ok++;tySnd('ok')}else{TY.ko++;TY.errs.add(i);if(t.err>2)TY.order.push(i);tySnd(t.err>2?'bad':'ok')}
+function tyDone(){const t=TY.t,i=t.i;if(TY.lv!=='guide'&&!TY.items[i].gr&&(t.err===0||t.err>2)){TY.items[i].gr=true;learn(TY.items[i].key,t.err===0,{hard:TY.lv==='free'})}TY.busy=true;if(t.err===0){TY.ok++;tySnd('ok')}else{TY.ko++;TY.errs.add(i);if(t.err>2)TY.order.push(i);tySnd(t.err>2?'bad':'ok')}
   tyPaint(true);setTimeout(()=>{TY.busy=false;if(!TY.on)return;if(TY.cur+1>=TY.order.length){tyEnd();return}TY.cur++;TY.anim={t0:performance.now(),a:TY.pos,b:TY.cur};tySnd('swish');tyBegin();const w=$('#ty .tyTxt');w.classList.remove('in');void w.offsetWidth;w.classList.add('in')},t.err>2?1100:480)}
 function tyEnd(){TY.st='end';TY.calm=false;const n=TY.ok+TY.ko,pc=Math.round(TY.ok/Math.max(1,n)*100),k=tyQK(TY.def.id);PQB[k]=Math.max(PQB[k]||0,pc);LS.set('pq',PQB);tySnd('end');
   const mn=TY.t0?(performance.now()-TY.t0)/60000:0;TY.res={pc,cpm:mn?Math.round(TY.keys/mn):0,tm:mn?Math.round(mn*60):0};TY.t=null;tyUI()}
@@ -1516,4 +1727,4 @@ addEventListener('keydown',e=>{if(!TY.on)return;if(e.metaKey||e.ctrlKey)return;c
   if(TY.st==='end'&&k==='Enter'){e.preventDefault();tyStart(TY.def);return}
   if(k==='Tab'){e.preventDefault();tyHint();return}if(k==='Enter'){e.preventDefault();tySkip();return}
   if(k.length===1){e.preventDefault();tyKey(k)}});
-window.__atlas={TY,setLayer,LAYERS,setClip,setExplode,BAT,setBat,CFG,applyCfg,tyStart,renderer,scene,THREE,parts,SYS,S,LM,Q,PQ,NAV,CAT,camera,controls,select,isolate,openLm,openIns,setSys,quizStart,invalidate,pqStart,navOpen,applyView,VIEWS,quizSets,grpOf,SYSID,get CURV(){return CURV}};
+window.__atlas={TY,soloSys,setClip,setExplode,BAT,setBat,CFG,applyCfg,tyStart,renderer,scene,THREE,parts,SYS,S,LM,Q,PQ,NAV,CAT,camera,controls,select,isolate,openLm,openIns,setSys,MEM,LOG,SUSP,CONF,PROG,LEG,legSet,dailyStart,studyStart,sesStart,itemOf,judge,musFr,get MUS(){return MUS},setKeys,openZone,quizAnswer,quizNext,nvOf,nvPart,learn,keyLabel,factOpts,compareView,linkNerve,openKey,stOf,invalidate,pqStart,navOpen,applyView,VIEWS,quizSets,grpOf,SYSID,get CURV(){return CURV}};
