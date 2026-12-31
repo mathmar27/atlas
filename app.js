@@ -109,6 +109,8 @@ function updateLight(still){
   const r=THREE.MathUtils.clamp(d*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*1.8,.03,1.4),c=sun.shadow.camera;
   c.left=-r;c.right=r;c.top=r;c.bottom=-r;c.near=.4;c.far=5.6;c.updateProjectionMatrix();sun.shadow.normalBias=r*.0035;sun.shadow.bias=-r*.0005}
 scene.add(new THREE.HemisphereLight(0xdfeeff,0x5a4a3a,.45));
+// lampe frontale : seulement pour les quiz vus d'en dessous, sinon dans l'ombre
+const headL=new THREE.DirectionalLight(0xfff4e6,0);scene.add(headL,headL.target);
 const world=new THREE.Group();scene.add(world);world.matrixWorldAutoUpdate=false;renderer.shadowMap.autoUpdate=false;
 const pinG=new THREE.Group();scene.add(pinG);
 const controls=new OrbitControls(camera,canvas);
@@ -422,7 +424,7 @@ const rc=new THREE.Raycaster(),ndc=new THREE.Vector2();
 const clip={on:false,axis:'x',flip:false,plane:new THREE.Plane(new THREE.Vector3(-1,0,0),0),box:null};
 function pick(ev,pins=true){
   const r=canvas.getBoundingClientRect();ndc.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);rc.setFromCamera(ndc,camera);
-  if(PQ.on){if(PQ.mode==='type')return null;if(PQ.mode==='pins'){const h=rc.intersectObjects(PQ.pins.filter(s=>s.visible&&!s.userData.done&&!s.userData.occ),false);return h.length?{pq:h[0].object.userData.i}:null}return pqMap(pickParts())}
+  if(PQ.on){if(PQ.st==='menu')return null;if(!pqHovM()||PQ.st==='end'){const h=rc.intersectObjects(PQ.pins.filter(s=>s.visible&&!s.userData.occ),false);return h.length?{pq:h[0].object.userData.i}:null}return pqMap(pickParts())}
   if(pins&&LM.bone){const h=rc.intersectObjects(LM.pins.filter(s=>s.visible),false);if(h.length)return{lm:h[0].object.userData.i}}
   return pickParts()}
 function pickList(){if(pickDirty){pickables=[];for(const p of parts)if(p.sys.on&&!p.hidden&&!p.ghost)for(const m of p.meshes)pickables.push(m);pickDirty=false}return pickables}
@@ -441,11 +443,11 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('d
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,b:e.button};$('#results').classList.remove('on');if(innerWidth<=820&&!$('#left').classList.contains('closed'))leftOpen(false)});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const d=Math.hypot(e.clientX-down.x,e.clientY-down.y),b=down.b;down=null;if(d<5&&b===0)onClick(e)});
 canvas.addEventListener('pointermove',e=>{lastMove=e;if(e.buttons||moving)return;if(!hovRaf)hovRaf=requestAnimationFrame(()=>{hovRaf=0;onHover(lastMove)})});
-canvas.addEventListener('pointerleave',()=>{if(PQ.on&&PQ.mode==='hover')pqHover(-1);else setHover(null);setLmHover(-1);hideTip()});
+canvas.addEventListener('pointerleave',()=>{if(PQ.on&&pqHovM())pqHover(-1);else setHover(null);setLmHover(-1);hideTip()});
 canvas.addEventListener('dblclick',e=>{const h=pick(e,false);if(h&&h.part&&!Q.on){select(h.part);focusSel()}});
 function setHover(p){if(S.hov===p)return;const o=S.hov;S.hov=p;if(o)apply(o);if(p)apply(p)}
 function onHover(e){
-  const h=pick(e);canvas.style.cursor=h?(DIS?'crosshair':'pointer'):'';if(PQ.on){hideTip();if(PQ.mode==='hover')pqHover(h&&PQ.started?h.pq:-1);return}
+  const h=pick(e);canvas.style.cursor=h?(DIS?'crosshair':'pointer'):'';if(PQ.on){hideTip();if(pqHovM()&&PQ.st==='play'&&!PQ.lock)pqHover(h?h.pq:-1);return}
   if(h&&h.lm!==undefined){setHover(null);setLmHover(h.lm);if(!Q.on&&!(LEG.mute&&CFG.labels)){const L=LM.list[h.lm];showTip(e,L.fr||L.en,LA(L.la))}else hideTip();return}
   setLmHover(-1);
   if(Q.on&&(Q.mode||'').startsWith('lm')){setHover(null);hideTip();return}
@@ -602,7 +604,7 @@ function closeIns(silent){const o=INS.owner;for(const q of INS.parts){q.hidden=t
 const notes=LS.get('notes',{});
 function sheetOffset(){const el=$('#card'),w=innerWidth,h=innerHeight,nar=w<=820,qz=$('#qz');if(document.body.classList.contains('inquiz')!==Q.on)document.body.classList.toggle('inquiz',Q.on);
   const L=!nar&&!$('#left').classList.contains('closed')&&!document.body.classList.contains('inpq')&&!Q.on?328:0,R=!nar&&el.classList.contains('on')?330:0;VO.tx=(R-L)/2;VO.free=Math.max(.35,(w-L-R)/w);
-  VO.ty=Q.on?-Math.round(qz.offsetHeight*(nar?.45:.4)):nar&&el.classList.contains('on')?Math.round(el.offsetHeight*.45)+24:nar?24:0;invalidate()}
+  VO.ty=PQ.on?Math.round(($('#pq').offsetHeight+20-62)/2):Q.on?-Math.round(qz.offsetHeight*(nar?.45:.4)):nar&&el.classList.contains('on')?Math.round(el.offsetHeight*.45)+24:nar?24:0;invalidate()}
 function toggleMulti(p){
   if(S.sel){const o=S.sel;if(LM.bone)closeLm();if(INS.owner)closeIns(true);S.sel=null;if(!o.ins)S.multi.add(o);apply(o)}
   if(p.ins)return;if(S.multi.has(p))S.multi.delete(p);else S.multi.add(p);apply(p);card();markTree()}
@@ -858,7 +860,7 @@ $$('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='atlas'||b.datas
 addEventListener('keydown',e=>{if(TY.on)return;
   if((e.target.matches&&e.target.matches('input,textarea,select'))||e.metaKey||e.ctrlKey&&e.key!=='z')return;const k=e.key.toLowerCase();
   if(NAV.on){if(k==='escape')navBack();return}
-  if(PQ.on){if(k==='escape')pqQuit();return}
+  if(PQ.on){pqKey(k);return}
   if(Q.on){quizKey(e,k);return}
   if(k==='n'){navOpen();return}
   if(k==='/'){e.preventDefault();leftOpen(true);$('#search').focus()}
@@ -1173,7 +1175,7 @@ function quizEnd(){clearInterval(Q.iv);clearTimeout(Q.tm);Q.done=true;clearHl();
   if($('#qzAgain'))$('#qzAgain').onclick=()=>{const d=Q.o.def;studyStart(d.keys,d)};
   $$('#qz [data-see]').forEach(b=>b.onclick=()=>{const it=itemOf(b.dataset.see);if(!it)return;clearHl();const sc=setScene(it);$$('#qz [data-see]').forEach(x=>x.classList.toggle('sel',x===b));if(it.kind==='l'){LM.sel=it.idx;paintLm();const L=LM.list[it.idx];flyTo(L.s,it.bone.radius*.62,L.n)}else{hlite(it.parts,1);const a=aim(it.p,AZV);flyTo(it.p.center,Math.max(it.p.radius*1.6,.07),a.d)}});sheetOffset()}
 function quizQuit(){clearInterval(Q.iv);clearTimeout(Q.tm);closeLm();parts.forEach(p=>{p.flash=0});Q.hl=[];Q.gho=null;Q.on=false;Q.done=false;Q.mode='';const o=S.sel;S.sel=null;if(o)apply(o);
-  $('#qz').className='panel';document.body.classList.remove('inquiz');if(Q.snap)restore(Q.snap);if(Q.cam)tw={t0:performance.now(),ms:500,p0:camera.position.clone(),p1:Q.cam[0],q0:controls.target.clone(),q1:Q.cam[1]};sheetOffset();navOpen(Q.o.def&&Q.o.def.back||'quiz')}
+  $('#qz').className='panel';document.body.classList.remove('inquiz');if(Q.snap)restore(Q.snap);if(Q.cam)tw={t0:performance.now(),ms:500,p0:camera.position.clone(),p1:Q.cam[0],q0:controls.target.clone(),q1:Q.cam[1]};sheetOffset();navOpen(Q.o.def&&Q.o.def.back||'rev')}
 function quizKey(e,k){if(k==='escape'){quizQuit();return}
   if(k==='enter'||k===' '){e.preventDefault();if(Q.done)return;if(Q.answered)quizNext();return}
   if(/^[1-4]$/.test(k)&&!Q.answered){const b=$$('#qzOpts button')[+k-1];if(b)b.click()}}
@@ -1349,7 +1351,7 @@ function groupsOf(s,r,ps){const bone=s.id==='squelette',m=new Map();for(const p 
   return m}
 const QS=new Map();
 function quizSets(s,r){if(s.state!=='ready')return{sets:[],pool:[]};const key=s.id+'|'+r+'|'+JSON.stringify(OPT);if(QS.has(key))return QS.get(key);const bone=s.id==='squelette',out=[];
-  const pool=uniq(regParts(s,r)).filter(p=>p.fr&&pbox(p)).sort((a,b)=>b.center.y-a.center.y);
+  const pool=uniq(regParts(s,r)).filter(p=>p.fr&&!/ bone tissue$/.test(p.base)&&pbox(p)).sort((a,b)=>b.center.y-a.center.y);
   for(const [g,a] of groupsOf(s,r,pool))chunks(a,bone?14:12).forEach((c,i,all)=>{const t=g+(all.length>1?' · '+(i+1)+'/'+all.length:'');out.push({g,t,c,id:s.id+'|'+r+'|'+t})});
   const res={sets:out,pool};QS.set(key,res);return res}
 // contexte d'une série : os voisins (pleins) + structures voisines estompées (muscles, organes)
@@ -1411,7 +1413,7 @@ function pageSerie(def){const ks=()=>defKeys(def).filter((k,i,a)=>a.indexOf(k)==
   const html=()=>{const K=ks(),b=barOf(K),nw=K.filter(k=>!seen(k)&&!SUSP[k]).length,du=K.filter(isDue).length,M=mus(),step=nw?'learn':du?'learn':b.pc<100?'type':'';const best=PQB[def.id];
     return`<div class="serie"><div class="sL">${def.k?`<img alt="" src="${TH.get(def.k)||''}" class="${TH.has(def.k)?'':'noth'}">`:''}<div class="big">${barHtml(b)}<div class="mut">${b.c[3]} acquis · ${b.c[2]} en cours · ${b.c[1]} fragiles · ${b.c[0]} à découvrir</div></div>
      <div class="acts2">${act('learn',nw?'Apprendre':du?'Réviser':'S\'entraîner',nw?`${nw} à découvrir : montré, puis redemandé jusqu'à être retenu`:du?du+' à revoir maintenant':'questions adaptées à ton niveau',step==='learn'?'on':'')}
-      ${act('pin','Désigner',CFG.pqmode==='hover'?'clique la structure demandée':'clique la bonne pastille'+(best!==undefined?' · record '+best+' %':''))}${act('name','Reconnaître','choix multiple avec les voisins')}${act('type','Écrire le nom','lettre par lettre, sans modèle'+(PQB['ty|'+def.id]!==undefined?' · record '+PQB['ty|'+def.id]+' %':''),step==='type'?'on':'')}
+      ${act('pin','Quiz','localiser ou identifier'+(best!==undefined?' · record '+best+' %':''))}${act('name','Reconnaître','choix multiple avec les voisins')}${act('type','Écrire le nom','lettre par lettre, sans modèle'+(PQB['ty|'+def.id]!==undefined?' · record '+PQB['ty|'+def.id]+' %':''),step==='type'?'on':'')}
       ${M.length?act('fact','Fiches muscles','origine, terminaison, innervation, action')+act('tab','Tableau à trous',M.length+' muscles, colonnes à cacher'):''}${act('examS','Examen','sans correction, note sur 20')}${act('see','Voir en 3D',def.bone?'avec ses reliefs':'planche avec les noms')}</div></div>
      <div class="sR">${rowsHtml(K)}</div></div>`};
   return{t:def.title,def,secs:[{html}],on:a=>{const K=ks(),o={title:def.title,keys:K};
@@ -1443,16 +1445,42 @@ function pageZone(V){const ids=zoneSys(V),P=ids.map(i=>[i,zoneParts(V,i)]).filte
   const base=ids.includes('muscles')?['squelette','muscles']:ids;
   return{t:V[0],secs,on:a=>{if(a==='plate')show(base,false);else if(a==='mute')show(base,true);else if(a==='learn')studyStart(keys,{title:V[0],keys,back:'atlas'});else if(a==='exam')studyStart(keys,{title:V[0]+' · Examen',keys,mode:'exam',n:20,back:'atlas'});else if(a==='tab')navPush(pageTable(V[0],ms))},
    tap:e=>{const b=e.target.closest('[data-zs]');if(!b)return false;const id=b.dataset.zs;show([...new Set(['squelette',id])],false);return true}}}
+// ---- onglet Quiz : catégories repliables, étoiles et trophées, un quiz par ligne
+const QREG={tc:'de la tête et du cou',tr:'du tronc',ms:'du membre supérieur',mi:'du membre inférieur'},QSYS={squelette:'Os',articulations:'Articulations',muscles:'Muscles',vaisseaux:'Vaisseaux',nerfs:'Nerfs',visceres:'Viscères'},QC=new Map(),QFOLD=LS.get('qfold',{});
+let QZ=null;// data/quiz.json : vues calculées à l'avance (outils/gq.mjs)
+function catJson(id){if(QC.has(id))return QC.get(id);const [sid,r]=id.split('|'),s=SYSID[sid],rl=(NREG.find(x=>x[0]===r)||[])[1]||'',ct=new Map(),out=(QZ[id]||[]).map((e,i)=>{let u=id+'|'+(e.b||e.t)+'|'+e.v+(e.x?'x':'');const c=(ct.get(u)||0)+1;ct.set(u,c);if(c>1)u+=c;
+    return{id:u,no:i+1,name:e.t+' · '+(e.x?'en transparence':'vue '+e.v),title:rl+' · '+e.t,sys:s,e,img:'data/qth/'+e.f+'.webp',n:(e.p||e.l).length,dir:new THREE.Vector3(...e.d),fit:{c:new THREE.Vector3(...e.c),w:e.w,h:e.h},
+     mk(){if(this.ok)return this;this.ok=true;if(e.b){this.bone=kparts('squelette|'+e.b)[0];this.lm=e.l;return this}
+      this.parts=[];this.at=[];e.p.forEach((b,j)=>{const q=kparts(sid+'|'+b)[0];if(q){this.parts.push(q);this.at.push(new THREE.Vector3(e.a[j*3],e.a[j*3+1],e.a[j*3+2]))}});
+      if(sid==='squelette'){const a=regParts(s,r);this.ctx=e.x?this.parts:a;this.gh=e.x?a.filter(q=>!this.parts.includes(q)):[]}
+      else{const g=quizSets(s,r).sets.filter(q=>q.g===e.t).flatMap(q=>q.c),cx=ctxOf(s,g);this.ctx=e.x?this.parts:[...new Set(g.concat(cx.solid,this.parts))];this.gh=e.x?[...new Set(cx.solid.concat(cx.gh))].filter(q=>!this.parts.includes(q)):cx.gh}return this}}});
+  out.forEach((d,i)=>{d.next=i<out.length-1?()=>out[i+1]:null});QC.set(id,out);return out}
+async function qdPlay(d){if(d.sys.state!=='ready'){toast('Chargement…');try{await loadSys(d.sys)}catch{return}$('#toast').style.display='none'}pqStart(d.mk())}
+function catDefs(id){if(QZ&&SEX==='m')return catJson(id);const [sid,r]=id.split('|'),s=SYSID[sid];if(!s||s.state!=='ready')return null;const key=id+JSON.stringify(OPT);if(QC.has(key))return QC.get(key);const bone=sid==='squelette',out=[],rl=(NREG.find(x=>x[0]===r)||[])[1]||'';
+  for(const q of quizSets(s,r).sets)out.push({id:q.id,k:'q'+q.id,name:q.t,title:rl+' · '+q.t,sys:s,parts:q.c,n:q.c.length,mk(){if(!this.ctx){if(bone)this.ctx=regParts(s,r);else{const cx=q.cx||(q.cx=ctxOf(s,q.c));this.ctx=q.c.concat(cx.solid);this.gh=cx.gh;this.tc=cx.solid}}return this}});
+  if(bone)for(const p of uniq(regParts(s,r)).map(p=>(pbox(p),p)).sort((a,b)=>b.center.y-a.center.y))if((CAT.landmarks[p.name]||[]).length>=4)chunks(CAT.landmarks[p.name].map((L,i)=>i),12).forEach((c,i,a)=>out.push({id:'lm|'+p.base+'|'+i,k:'p'+p.id,name:title(p)+lmPart(i,a.length),title:title(p)+' · reliefs'+lmPart(i,a.length),sys:s,bone:p,lm:c,n:c.length,mk(){return this}}));
+  out.forEach((d,i)=>{d.no=i+1;d.next=i<out.length-1?()=>out[i+1].mk():null});QC.set(key,out);return out}
+const gauge=d=>{const pc=PQB[d.id];return`<span class="qg" title="${pc===undefined?'Pas encore joué':'Meilleur score : '+pc+' %'}">${PQTR[d.id]?`<em>${PQI.cup}</em>`:''}<i class="${pc>=84?'hi':pc>=60?'mi':'lo'}"><u style="width:${pc||0}%"></u></i></span>`};
+const defHit=(d,q)=>{if(norm(d.name).includes(q))return true;if(d.e){const e=d.e,L=e.b&&(CAT.landmarks[e.b+'.r']||CAT.landmarks[e.b]||[]);return e.b?e.l.some(i=>L[i]&&norm(L[i].fr||'').includes(q)):e.p.some(b=>norm(keyLabel(d.sys.id+'|'+b)).includes(q))}return d.parts?d.parts.some(p=>norm(title(p)).includes(q)):d.lm.some(i=>norm((CAT.landmarks[d.bone.name][i].fr||'')).includes(q))};
+function quizListHtml(){const q=norm(NAV.q||'');let h='',f=0;for(const sid in QSYS)for(const [r] of NREG){const s=SYSID[sid];if(!s)continue;const id=sid+'|'+r,ds=catDefs(id);if(ds&&!ds.length)continue;const l=ds&&q?ds.filter(d=>defHit(d,q)):ds;if(q&&!(l&&l.length))continue;
+    const fold=q?false:QFOLD[id]!==undefined?!!QFOLD[id]:MOBILE?f>0:false;f++;const st=ds?ds.reduce((a,d)=>a+starsOf(PQB[d.id]||0),0):0,tr=ds?ds.filter(d=>PQTR[d.id]).length:0;
+    h+=`<section class="qcat${fold?' fold':''}"><button class="qch" data-qf="${id}"><b>${QSYS[sid]} ${QREG[r]}</b><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>`;
+    if(!fold){h+=ds?`<div class="qct"><span class="st">${PQI.star}<b>${st}</b> / ${ds.length*3}</span><span class="tr">${PQI.cup}<b>${tr}</b> / ${ds.length}</span></div><div class="ql${NAV.qg?' grid':''}">${l.map(d=>`<button class="qrow" data-qd="${id}#${d.no}"><img alt="" ${d.img?`loading="lazy" src="${d.img}"`:'src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="dy"'}><span>${esc(d.name)}</span>${gauge(d)}</button>`).join('')}</div>`:`<div class="qct">Chargement…</div>`;if(!ds)bgLoad(s)}
+    h+='</section>'}return h||'<div class="note">Aucun quiz ne correspond.</div>'}
+let qIO=null;function quizThumbs(){if(qIO)qIO.disconnect();qIO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){qIO.unobserve(e.target);const d=qdOf(e.target.parentNode.dataset.qd);if(d&&d.mk())thumb(d.k,d.bone?[d.bone]:d.parts,e.target,d.bone||d.sys.id==='squelette'?null:d.tc,d.gh)}},{root:$('#navBody'),rootMargin:'250px'});$$('#navBody .qrow img.dy').forEach(i=>qIO.observe(i))}
+function qdOf(x){const i=x.lastIndexOf('#'),ds=catDefs(x.slice(0,i));return ds&&ds[+x.slice(i+1)-1]||null}
+function pageQuiz(){return{t:'Quiz',srch:true,secs:[{html:quizListHtml,always:true}],after:quizThumbs,tap:e=>{const f=e.target.closest('[data-qf]');if(f){const id=f.dataset.qf;QFOLD[id]=f.parentNode.classList.contains('fold')?0:1;LS.set('qfold',QFOLD);navRender(true);return true}
+    const b=e.target.closest('[data-qd]');if(b){const d=qdOf(b.dataset.qd);if(d)qdPlay(d);return true}return false}}}
 function navCard(c,i){const mb=c.keys&&c.keys.length?barOf(c.keys):null,sc=mb&&mb.n&&mb.c[0]<mb.n?`<em class="sc ${mb.pc>=80?'ok':'nw'}">${mb.pc} %</em>`:'';
   return`<button class="ncard${c.quiz?' qz':''}" data-i="${i}">${sc}<img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-th="${i}"><span>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:''}</span>${mb&&mb.c[0]<mb.n?barHtml(mb):''}</button>`}
-const passF=c=>{if(!c.quiz||NAV.mode!=='quiz'||NAV.f==='all'||!c.keys)return true;const b=barOf(c.keys);return NAV.f==='todo'?b.c[0]===b.n:NAV.f==='redo'?c.keys.some(isDue):b.pc>=80};
+const passF=c=>{if(!c.quiz||NAV.mode!=='rev'||NAV.f==='all'||!c.keys)return true;const b=barOf(c.keys);return NAV.f==='todo'?b.c[0]===b.n:NAV.f==='redo'?c.keys.some(isDue):b.pc>=80};
 const SEG=(attr,cur,opts)=>`<div class="seg">${opts.map(([k,l])=>`<button data-${attr}="${k}" class="${cur===k?'on':''}">${l}</button>`).join('')}</div>`;
 const quizFilt=()=>`<div class="qfl">${SEG('nf',NAV.f,[['all','Toutes'],['todo','À découvrir'],['redo','À revoir'],['ok','Maîtrisées']])}</div>`;
 function navRender(keep){if(keep&&NAV.stack.length)NAV.stack[NAV.stack.length-1].sc=$('#navBody').scrollTop;const pg=NAV.stack[NAV.stack.length-1],el=$('#nav');if(!pg){el.classList.remove('on');NAV.on=false;document.body.classList.remove('innav');return}
-  NAV.cards=[];const q=norm(NAV.q);let h=pg.filt&&NAV.mode==='quiz'?quizFilt():'';
-  for(const sec of pg.secs){if(sec.html){if(!q)h+=sec.html();continue}const cs=sec.cards.filter(c=>(!q||norm(c.t+' '+(c.la||'')+' '+(c.sub||'')).includes(q))&&passF(c));if(!cs.length)continue;h+=`<h2>${esc(sec.t)}${sec.n?`<small>${sec.n}</small>`:''}</h2><div class="ngrid ${NAV.grid?'':'list'}">${cs.map(c=>navCard(c,NAV.cards.push(c)-1)).join('')}</div>`}
-  $('#nav').classList.toggle('nocard',!NAV.cards.length&&!q);$('#navTitle').textContent=pg.t;$('#navBody').innerHTML=h+(NAV.cards.length||h?'':'<div class="note">Aucun résultat'+(NAV.f!=='all'&&NAV.mode==='quiz'?' pour ce filtre':'')+'.</div>');$('#navBody').scrollTop=pg.sc||0;
-  $$('#navTabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===NAV.mode));$('#navGrid').textContent=NAV.grid?'☰':'▦';
+  NAV.cards=[];const q=norm(NAV.q);let h=pg.filt&&NAV.mode==='rev'?quizFilt():'';
+  for(const sec of pg.secs){if(sec.html){if(!q||sec.always)h+=sec.html();continue}const cs=sec.cards.filter(c=>(!q||norm(c.t+' '+(c.la||'')+' '+(c.sub||'')).includes(q))&&passF(c));if(!cs.length)continue;h+=`<h2>${esc(sec.t)}${sec.n?`<small>${sec.n}</small>`:''}</h2><div class="ngrid ${NAV.grid?'':'list'}">${cs.map(c=>navCard(c,NAV.cards.push(c)-1)).join('')}</div>`}
+  $('#nav').classList.toggle('nocard',!NAV.cards.length&&!q&&!pg.srch);$('#nav').dataset.mode=NAV.stack.length===1?NAV.mode:'';$('#navTitle').textContent=pg.t;$('#navBody').innerHTML=h+(NAV.cards.length||h?'':'<div class="note">Aucun résultat'+(NAV.f!=='all'&&NAV.mode==='rev'?' pour ce filtre':'')+'.</div>');$('#navBody').scrollTop=pg.sc||0;
+  $$('#navTabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===NAV.mode));$('#navGrid').textContent=(pg.srch?NAV.qg:NAV.grid)?'☰':'▦';if(pg.after)pg.after();
   NAV.cards.forEach((c,i)=>{const im=$(`#navBody [data-th="${i}"]`);if(TH.has(c.k))im.src=TH.get(c.k);else if(c.ps&&c.ps.length)thumb(c.k,c.ps,im,c.ctx,c.gh);else if(c.sys){im.classList.add('ld');bgLoad(c.sys)}else im.classList.add('noth')})}
 let bgChain=Promise.resolve();const bgSeen=new Set();
 function bgLoad(s){if(bgSeen.has(s))return;bgSeen.add(s);bgChain=bgChain.then(()=>loadSys(s)).then(()=>{if(NAV.on){if(NAV.stack[0])NAV.stack[0]=pageHome();if(NAV.stack.length===1)navRender()}}).catch(()=>{})}
@@ -1467,11 +1495,11 @@ function viewZone(V){const v=V[1];let c=null;if(v.sph){const b=parts.find(p=>p.n
 function zoneCard(V){const v=V[1],ids=v.sys||['squelette','articulations'],ss=ids.map(id=>SYSID[id]).filter(Boolean),wait=ss.find(x=>x.state!=='ready'),sub=ss.map(x=>SHORT[x.id]||x.label).join(' · ').replace('Système squelettique','Os');
   let ps=null;if(!wait){const z=viewZone(V);if(z){ps=[];for(const x of ss)for(const p of x.parts)if(!p.ins&&p.side!=='l'&&!defHidden(p)&&z(p))ps.push(p)}}
   const zs=zoneSys(V),zk=zs.every(i=>SYSID[i].state==='ready')?zs.flatMap(i=>zoneParts(V,i).map(pkey)):null;return{t:V[0],sub:zk?zk.length+' structures':sub,k:'v|'+V[0],ps,sys:wait,keys:zk,go:()=>openZone(V)}}
-function pageHome(){const qz=NAV.mode==='quiz';
+function pageHome(){if(NAV.mode==='quiz')return pageQuiz();const qz=NAV.mode==='rev';
   const bySys=NSYS.filter(x=>SYSID[x[0]]).map(([id,lab])=>{const s=SYSID[id],rd=s.state==='ready';return{t:lab,cards:NREG.map(([r,rl])=>{const ps=rd?regParts(s,r):null,ks=rd?setKeys(id+'|'+r):null;let sub='';
       if(rd&&ps.length){const n=quizSets(s,r).sets.length;sub=qz?n+' série'+(n>1?'s':'')+' · '+ks.length+' structures':ks.length+' structures'}
       return{t:rl,sub,k:id+'|'+r,ps,keys:ks,ctx:id!=='squelette'&&rd?regParts(SYSID.squelette,r):null,sys:s,go:async()=>{toast('Chargement…');try{await loadSys(s)}catch{return}$('#toast').style.display='none';navPush(pageRegion(s,r,rl))}}}).filter(c=>!c.ps||c.ps.length)}});
-  if(qz)return{t:'Quiz',secs:[{html:quizHomeHtml}].concat(NAV.last?[{html:()=>`<button class="qhLast" data-act="last">Reprendre « ${esc(NAV.last.title)} »</button>`}]:[],bySys),on:a=>{
+  if(qz)return{t:'Révision',secs:[{html:quizHomeHtml}].concat(NAV.last?[{html:()=>`<button class="qhLast" data-act="last">Reprendre « ${esc(NAV.last.title)} »</button>`}]:[],bySys),on:a=>{
     if(a==='daily')dailyStart();else if(a==='more')dailyStart(10);else if(a==='prog'){navPush(pageProg());Promise.all(PROG.sets.map(i=>loadSys(SYSID[keySys(i)]))).then(()=>NAV.on&&navRender(true)).catch(()=>{})}
     else if(a==='weak'){const w=weakKeys().slice(0,20);needSys(w).then(()=>sesStart({title:'Points faibles',keys:shuffle(w.filter(itemOf)),fresh:[],mode:'mix'})).catch(()=>{})}
     else if(a==='exam'){toast('Préparation de l\'examen…');needSys(PROG.sets).then(()=>{let ks=PROG.sets.flatMap(setKeys).filter(k=>!SUSP[k]);const kn=ks.filter(seen);if(kn.length>=20)ks=kn;studyStart(ks,{title:'Examen blanc',keys:ks,mode:'exam',n:20})}).catch(()=>{})}
@@ -1506,62 +1534,103 @@ function showSet(s,ps,gh=[]){exOff();closeLm();if(INS.owner)closeIns(true);if(cl
   for(const p of parts){p.ghost=p.cg=gs.has(p)&&!set.has(p);p.flash=0;p.hidden=!set.has(p)&&!p.ghost}applyAll();SYS.forEach(sysRow);buildTree()}
 function viewSet(s,ps,lab,f){pushUndo();showSet(s,ps);navClose();setCurv(lab,f||boxPred(ps));fitAll(new THREE.Vector3(0,0,1),600);toast(lab+' · Survol')}
 function viewPart(s,p,ctx,mode){pushUndo();showSet(s,mode==='ctx'?ctx:[p]);navClose();setCurv(title(p),mode==='ctx'?boxPred(ctx,.01):boxPred([p]));select(p);if(mode==='lm'){openLm(p);card()}focusSel();toast(title(p)+(mode==='lm'?' · Repères d\'os':mode==='iso'?' · isolé':' · Survol'))}
-// quiz à pastilles ou au survol : on clique la pastille (ou la structure éclairée sous le pointeur) du nom demandé
-const ZONE=new THREE.Color(0x86c4e4);
-function pqStart(def){navClose();NAV.last=def;PQ.def=def;PQ.snap=PQ.on?PQ.snap:snap();PQ.cam=PQ.on?PQ.cam:[camera.position.clone(),controls.target.clone()];pqClear();
-  const s=def.sys,hov=PQ.mode==='hover',dir=new THREE.Vector3(0,.1,1).normalize(),rcq=new THREE.Raycaster();rcq.firstHitOnly=true;PQ.items=[];PQ.hv=-1;PQ.errs=new Set();
+// quiz sur le modèle : « Localiser le point » (un nom, plusieurs points) ou « Identifier la structure » (un point, trois noms)
+// trois jokers par partie, étoiles à 60, 84 et 100 %, trophée si tout est juste sans joker
+const ZONE=new THREE.Color(0x86c4e4),PQTR=LS.get('pqt',{}),PQSEUIL=[60,84,100],starsOf=pc=>PQSEUIL.filter(x=>pc>=x).length;
+const PQI={star:'<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.500.8-4.800 4.500 1.300 6.500L12 17.200 6.200 20.400l1.300-6.500L2.700 9.400l6.500-.8z"/></svg>',
+ cup:'<svg viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path class="ln" d="M7 5H3.500c0 3.500 1.200 5.500 4 5.800M17 5h3.500c0 3.500-1.200 5.500-4 5.800M12 14v4M8 21h8M9.500 18h5"/></svg>',
+ pass:'<svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7zM12 5l7 7-7 7z"/></svg>',
+ bomb:'<svg viewBox="0 0 24 24"><circle cx="10.500" cy="14" r="7"/><path class="ln" d="M15.500 9l1.800-1.800c.9-.9 2-.7 2.700.1M20.600 3.800v1M23 6.700h-1M22.400 4.600l-.7.7"/></svg>',
+ shield:'<svg viewBox="0 0 24 24"><path d="M12 2.500l8 2.800v6c0 5-3.400 8.600-8 10.200-4.600-1.600-8-5.200-8-10.200v-6z"/></svg>'};
+const PQJ={pass:['On passe !','La question reviendra plus tard, sans rien te coûter.'],bomb:['Boum !','La moitié des mauvaises réponses disparaît.'],shield:['Protégé !','Ta prochaine erreur ne comptera pas.']};
+function pqStart(def){PQ.back=PQ.on?PQ.back:NAV.on?NAV.mode:'quiz';if(NAV.on&&NAV.mode==='quiz')NAV.qsc=$('#navBody').scrollTop;navClose();NAV.last=def;PQ.def=def;PQ.fb=null;PQ.out=new Set();PQ.snap=PQ.on?PQ.snap:snap();PQ.cam=PQ.on?PQ.cam:[camera.position.clone(),controls.target.clone()];pqClear();
+  const s=def.sys,dir=new THREE.Vector3(0,.1,1).normalize(),rcq=new THREE.Raycaster();rcq.firstHitOnly=true;PQ.items=[];PQ.hv=-1;
   if(def.bone){showSet(s,[def.bone]);openLm(def.bone);const L=LM.list.slice();closeLm();
-    for(const i of def.lm){const l=L[i];PQ.items.push({key:lmKey(def.bone,i),fr:l.fr||l.en,la:l.la,pos:l.s.clone().addScaledVector(l.n,.001),s:l.s.clone(),n:l.n.clone(),r:hov?Math.max(l.r,.008):l.r,col:hov?ZONE.clone():l.col.clone(),part:def.bone,css:l.css,li:i})}
+    for(const i of def.lm){const l=L[i];PQ.items.push({key:lmKey(def.bone,i),fr:l.fr||l.en,la:l.la,pos:l.s.clone().addScaledVector(l.n,.001),s:l.s.clone(),n:l.n.clone(),r:l.r,col:l.col.clone(),part:def.bone,li:i})}
     PQ.items.forEach((it,k)=>{if(k>=64)return;LMU.uLmP.value[k].copy(it.s);LMU.uLmN.value[k].copy(it.n);LMU.uLmC.value[k].set(it.col.r,it.col.g,it.col.b);LMU.uLmR.value[k]=it.r});LMU.uLmCount.value=Math.min(64,PQ.items.length);LMU.uLmSel.value=-1;
-    for(const m of def.bone.meshes){m.material.userData.halo=true;m.material.needsUpdate=true}PQ.haloB=def.bone}
-  else{showSet(s,def.ctx,def.gh||[]);for(const p of def.parts){pbox(p);const o=p.center.clone().addScaledVector(dir,p.radius+.3);rcq.set(o,dir.clone().negate());const h=rcq.intersectObjects(p.meshes,false)[0];PQ.items.push({key:pkey(p),fr:title(p),la:p.la,pos:h?h.point.clone().addScaledVector(dir,.001):p.center.clone(),part:p})}
-    PQ.tinted=[];const keys=[...new Set(def.ctx.map(colKey))].sort();if(s.id==='squelette'&&PQ.mode!=='type')def.ctx.forEach(p=>{const c=new THREE.Color(QPAL[keys.indexOf(colKey(p))%QPAL.length]);for(const m of p.meshes){const u=m.material.userData;if(/Cartilage|Teeth|Tendon/.test(p.mat)&&p.meshes.length>1)continue;u.base0=u.base0||u.base.clone();u.base.copy(c)}PQ.tinted.push(p);apply(p)})}
-  const ty=PQ.mode==='type';PQ.pins=hov||ty?[]:PQ.items.map((it,i)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:pqTex(it.css||'#ffffff'),depthTest:false,depthWrite:false,sizeAttenuation:false,transparent:true}));sp.position.copy(it.pos);sp.renderOrder=30;sp.userData.i=i;pinG.add(sp);return sp});
-  PQ.on=true;INPQ=true;PQ.ok=PQ.ko=0;PQ.queue=shuffle(PQ.items.map((_,i)=>i));PQ.started=false;PQ.t=null;if(ty&&!def.bone){PQ.ghosted=def.ctx.concat(def.gh||[]).filter(p=>p.sys.on&&!p.hidden);for(const p of PQ.ghosted){p.ghost=true;p.cg=true;apply(p)}}document.body.classList.add('inpq');document.body.classList.toggle('pqty',ty);$('#card').classList.remove('on');canvas.style.cursor='';
-  const b=new THREE.Box3();if(def.ctx)(s.id==='squelette'?def.ctx:def.parts).forEach(p=>b.union(pbox(p)));else PQ.items.forEach(it=>b.expandByPoint(it.pos));def.bone?flyTo(def.bone.center,def.bone.radius*1.1,new THREE.Vector3(0,0,1)):flyTo(b.getCenter(new THREE.Vector3()),Math.max(b.getSize(new THREE.Vector3()).length()/2*1.15,.1),new THREE.Vector3(0,0,1));pqPaint()}
-function pqTex(css,done){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.beginPath();x.arc(32,32,23,0,7);x.fillStyle=css;x.fill();x.lineWidth=8;x.strokeStyle='#0b1114';x.stroke();
-  x.beginPath();x.arc(32,32,26.5,0,7);x.lineWidth=2;x.strokeStyle='rgba(255,255,255,.85)';x.stroke();if(done){x.beginPath();x.moveTo(21,33);x.lineTo(29,41);x.lineTo(44,24);x.lineWidth=6;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0b1114';x.stroke()}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
-function pqClear(){for(const p of PQ.ghosted||[]){p.ghost=false;p.cg=false;apply(p)}PQ.ghosted=[];for(const sp of PQ.pins){pinG.remove(sp);sp.material.map.dispose();sp.material.dispose()}PQ.pins=[];setHover(null);PQ.hv=-1;
-  for(const it of PQ.items)if(it.part&&it.part.pqDone){it.part.pqDone=false;apply(it.part)}
+    for(const m of def.bone.meshes){m.material.userData.halo=true;m.material.needsUpdate=true}PQ.haloB=def.bone;def.bone.lmOn=true;apply(def.bone)}
+  else{showSet(s,def.ctx,def.gh||[]);for(const [j,p] of def.parts.entries()){pbox(p);if(def.at){PQ.items.push({key:pkey(p),fr:title(p),la:p.la,pos:def.at[j].clone(),part:p});continue}const o=p.center.clone().addScaledVector(dir,p.radius+.3);rcq.set(o,dir.clone().negate());let h=rcq.intersectObjects(p.meshes,false)[0];
+      // pas de surface en face du centre (arc, nerf courbe) : le sommet le plus proche du centre
+      if(!h){let bd=1e9;const b=new THREE.Vector3();for(const m of p.meshes){const P=m.geometry.attributes.position,st=Math.max(1,P.count/900|0);for(let i=0;i<P.count;i+=st){_v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);const d=_v.distanceToSquared(p.center);if(d<bd){bd=d;b.copy(_v)}}}h={point:b}}
+      PQ.items.push({key:pkey(p),fr:title(p),la:p.la,pos:h.point.clone().addScaledVector(dir,.001),part:p})}
+    PQ.tinted=[];const keys=[...new Set(def.ctx.map(colKey))].sort();if(s.id==='squelette')def.ctx.forEach(p=>{const c=new THREE.Color(QPAL[keys.indexOf(colKey(p))%QPAL.length]);for(const m of p.meshes){const u=m.material.userData;if(/Cartilage|Teeth|Tendon/.test(p.mat)&&p.meshes.length>1)continue;u.base0=u.base0||u.base.clone();u.base.copy(c)}PQ.tinted.push(p);apply(p)})}
+  PQ.pins=PQ.items.map((it,i)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:pqTex('#ffffff'),depthTest:false,depthWrite:false,sizeAttenuation:false,transparent:true,toneMapped:false}));sp.position.copy(it.pos);sp.renderOrder=30;sp.userData.i=i;pinG.add(sp);return sp});
+  {const dy=def.dir?def.dir.y:0;headL.intensity=dy<-.4?1.9:def.dir&&def.dir.z<-.6?.55:0;if(def.dir){headL.target.position.copy(def.fit.c);headL.position.copy(def.fit.c).addScaledVector(def.dir,3);headL.target.updateMatrixWorld()}}PQ.on=true;INPQ=true;PQ.t=null;PQ.play=null;PQ.st='menu';PQ.lock=false;PQ.sel=-1;document.body.classList.add('inpq');$('#card').classList.remove('on');canvas.style.cursor='';
+  const b=new THREE.Box3();if(def.ctx)(s.id==='squelette'?def.ctx:def.parts).forEach(p=>b.union(pbox(p)));else PQ.items.forEach(it=>b.expandByPoint(it.pos));
+  PQ.v0=def.bone?[def.bone.center.clone(),def.bone.radius*1.12]:[b.getCenter(new THREE.Vector3()),Math.max(b.getSize(new THREE.Vector3()).length()/2*1.15,.1)];if(def.fit)PQ.v0=[def.fit.c.clone(),Math.hypot(def.fit.w,def.fit.h)];pqPaint();pqView();
+  const ti=$('#pqTi');ti.innerHTML=`<b>${esc(def.name||def.title)}</b><span>${def.no?'Quiz n° '+def.no:PQ.items.length+(def.bone?' reliefs':' structures')}</span>`;ti.classList.remove('go');void ti.offsetWidth;ti.classList.add('go')}
+// cadrage au plus juste entre la barre du haut et le panneau du bas
+function pqDist(){const f=PQ.def.fit;if(!f)return 0;const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),fy=Math.max(.32,(innerHeight-$('#pq').offsetHeight-90)/innerHeight);return Math.max(f.h/(t*fy),f.w/(t*camera.aspect*.88),.05)*1.08+Math.min(f.w,f.h)*.5}
+function pqView(ms=650,c){const f=PQ.def.fit,d=PQ.def.dir||new THREE.Vector3(0,0,1);if(!f){flyTo(...PQ.v0,d,ms);return}const q=(c||f.c).clone();tw={t0:performance.now(),ms,p0:camera.position.clone(),p1:q.clone().addScaledVector(d,pqDist()),q0:controls.target.clone(),q1:q};invalidate()}
+function pqGo(play){PQ.play=play;PQ.st='play';PQ.ok=PQ.ko=0;PQ.res=[];PQ.jk={pass:3,bomb:3,shield:3};PQ.sh=PQ.used=PQ.lock=false;PQ.queue=shuffle(PQ.items.map((_,i)=>i));for(const it of PQ.items)it.done=false;$('#pqTi').classList.remove('go');pqAsk();if(play==='loc'&&PQ.def.fit)pqView(450)}
+function pqTex(css,sh){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+  if(sh){x.beginPath();x.moveTo(32,3);x.lineTo(57,11);x.lineTo(57,31);x.quadraticCurveTo(55,51,32,61);x.quadraticCurveTo(9,51,7,31);x.lineTo(7,11);x.closePath();x.fillStyle='#7fb2ff';x.fill();x.lineWidth=3;x.strokeStyle='#0b1114';x.stroke()}
+  x.beginPath();x.arc(32,sh?30:32,sh?14:22,0,7);x.fillStyle=css;x.fill();x.lineWidth=sh?3:5;x.strokeStyle='#0b1114';x.stroke();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+function pqPin(i,css,sh){const sp=PQ.pins[i];if(!sp)return;sp.material.map.dispose();sp.material.map=pqTex(css,sh);sp.material.color.set(0xffffff);sp.material.needsUpdate=true}
+function pqClear(){clearTimeout(PQ.tm);clearTimeout(PQ.tb);document.body.classList.remove('pqok','pqko');$('#pqFx').className='';$('#pqBar').classList.remove('sh');$('#pqTi').classList.remove('go');
+  for(const sp of PQ.pins){pinG.remove(sp);sp.material.map.dispose();sp.material.dispose()}PQ.pins=[];setHover(null);PQ.hv=-1;
+  for(const it of PQ.items)if(it.part&&it.part.flash){it.part.flash=0;apply(it.part)}
   for(const p of PQ.tinted||[])for(const m of p.meshes)if(m.material.userData.base0){m.material.userData.base.copy(m.material.userData.base0);m.material.userData.base0=null}
-  if(PQ.haloB){for(const m of PQ.haloB.meshes){m.material.userData.halo=false;m.material.needsUpdate=true}PQ.haloB=null;LMU.uLmSel.value=-1}(PQ.tinted||[]).forEach(apply);PQ.tinted=[]}
-function pqPaint(end){const el=$('#pq'),d=PQ.def,n=PQ.items.length;el.classList.add('on');
-  if(end){const pc=Math.round(PQ.ok/(PQ.ok+PQ.ko)*100),er=[...PQ.errs].map(i=>PQ.items[i].fr);el.innerHTML=`<div class="pqT">${esc(d.title)}</div><div class="score" style="color:${pc>=80?'var(--ok)':pc>=50?'var(--gold)':'var(--ko)'}">${pc} %</div><div class="mut">${PQ.ok} justes · ${PQ.ko} erreur${PQ.ko>1?'s':''} · meilleur score ${PQB[d.id]} %</div>${er.length?`<div class="pqE"><b>À revoir :</b> ${er.map(esc).join(' · ')}</div>`:''}<div class="pqB"><button class="on" data-p="again">Recommencer</button>${er.length?'<button data-p="errs">Refaire les erreurs</button>':''}<button data-p="nav">Autres quiz</button><button data-p="quit">Quitter</button></div>`;return}
-  if(!PQ.started){el.innerHTML=`<div class="pqT">${esc(d.title)}</div><div class="mut">${n} ${d.bone?'reliefs':'structures'} · ${PQ.mode==='type'?'écris le nom de la structure en bleu ('+({guide:'nom visible',mask:'lettres masquées',free:'sans aide'})[CFG.pqlvl]+' · Tab = une lettre d\'indice)':PQ.mode==='pins'?'clique la pastille qui correspond au nom affiché':'survole le modèle : la structure sous le pointeur s\'éclaire, clique celle qui correspond au nom affiché'}. Tu peux tourner et zoomer.</div><div class="pqB"><button class="on" data-p="go">Prêt · commencer le quiz !</button></div>`;return}
-  const it=PQ.items[PQ.queue[0]],done=n-PQ.queue.length;el.innerHTML=`<div class="pqP"><i style="width:${done/n*100}%"></i></div><div class="pqQ"><b>${esc(it.fr)}</b>${LA(it.la)?`<span class="la">${esc(it.la)}</span>`:''}</div><div class="pqS"><span class="ok">✓ ${PQ.ok}</span><span class="ko">✗ ${PQ.ko}</span><span class="mut">${done} / ${n}</span><button data-p="skip" title="Passer cette question (comptée comme erreur)">Passer</button></div>`}
+  if(PQ.haloB){for(const m of PQ.haloB.meshes){m.material.userData.halo=false;m.material.needsUpdate=true}PQ.haloB.lmOn=false;apply(PQ.haloB);PQ.haloB=null;LMU.uLmSel.value=-1}(PQ.tinted||[]).forEach(apply);PQ.tinted=[]}
+const pqHovM=()=>PQ.play==='loc'&&PQ.mode==='hover';
+const pqCnt=()=>`<div class="pqC"><span class="ok"><b>✓ ${PQ.ok}</b>Correctes</span><span class="ko"><b>✗ ${PQ.ko}</b>Incorrectes</span></div>`;
+const pqJok=()=>`<div class="pqJ">${['pass','bomb','shield'].map(k=>`<button data-j="${k}" class="${k}${k==='shield'&&PQ.sh?' act':''}" title="${({pass:'Passer : la question reviendra plus tard',bomb:'Bombe : retire la moitié des mauvaises réponses',shield:'Bouclier : la prochaine erreur ne compte pas'})[k]}" ${PQ.jk[k]?'':'disabled'}>${PQI[k]}<span>${PQ.jk[k]}/3</span></button>`).join('')}</div>`;
+function pqPaint(){const el=$('#pq'),n=PQ.items.length;el.className='on '+PQ.st+' '+(PQ.play||'');document.body.classList.toggle('pqmenu',PQ.st==='menu');
+  if(PQ.st==='menu')el.innerHTML=`<div class="pqMd panel"><div class="h">Choisis le mode de quiz</div><div class="t"><button data-p="loc"><svg viewBox="0 0 40 26"><circle class="a" cx="17" cy="8" r="6"/><circle cx="33" cy="12" r="3"/><circle cx="8" cy="19" r="3"/><circle cx="27" cy="22" r="3"/></svg>Localiser<br>le point</button><button data-p="id"><svg viewBox="0 0 40 26"><rect class="a" x="4" y="1" width="32" height="6" rx="1.500"/><rect x="4" y="10" width="32" height="6" rx="1.500"/><rect x="4" y="19" width="32" height="6" rx="1.500"/></svg>Identifier<br>la structure</button></div></div>`;
+  else if(PQ.st==='end'){const pc=Math.round(PQ.ok/n*100),st=starsOf(pc),tr=st===3&&!PQ.used,msg=tr?'Parfait, sans une erreur ni un joker !':st===3?'Tout est juste. Refais-le sans joker pour le trophée.':st===2?'Très bien, il ne manque presque rien.':st===1?'Bon début. Regarde les points rouges, puis recommence.':'Touche les points rouges pour voir les noms, puis recommence.',s=PQ.sel>=0?PQ.items[PQ.sel]:null;
+    el.innerHTML=`<div class="pqS${PQ.seen?' still':''}">${tr?`<i class="cup">${PQI.cup}</i>`:[0,1,2].map(i=>`<i class="${i<st?'on':''}" style="--i:${i}">${PQI.star}</i>`).join('')}</div><div class="pqR ${s?PQ.res[PQ.sel]?'ok':'ko':''}">${s?`<b>${esc(s.fr)}</b><span class="la">${esc(LA(s.la)?s.la:'')}</span>`:`<b>${tr?'Trophée':st+' / 3 étoile'+(st>1?'s':'')}</b><span>${msg}</span>`}</div><div class="pqEn panel">${pqCnt()}<button class="on" data-p="again">Répéter</button>${PQ.def.next?'<button data-p="next">Suivant</button>':''}</div>`;PQ.seen=true}
+  else{const it=PQ.items[PQ.cur],f=PQ.fb?PQ.fb.ok?'ok':'ko':'';
+    if(PQ.play==='loc')el.innerHTML=pqJok()+`<div class="pqL panel"><div class="pqN ${f}"><b>${esc(it.fr)}</b><span class="la">${esc(LA(it.la)?it.la:'')}</span></div>${pqCnt()}</div>`;
+    else el.innerHTML=`<div class="pqH">${pqCnt()}${pqJok()}</div><div class="pqO">${PQ.opts.map((i,k)=>{const o=PQ.items[i],c=PQ.fb?i===PQ.cur?'ok':i===PQ.fb.i?'ko':'out':PQ.out.has(i)?'out':'';return`<button class="panel ${c}" data-o="${i}"><b>${esc(o.fr)}</b><span class="la">${esc(LA(o.la)?o.la:'')}</span></button>`}).join('')}</div>`}
+  sheetOffset()}
+function pqBar(){const n=PQ.items.length,pc=PQ.ok/n*100,el=$('#pqBar');el.innerHTML=`<div><i style="width:${pc}%"></i>${[0,1,2].map(i=>`<u class="${pc>=PQSEUIL[i]?'on':''}${i===2&&!PQ.ko&&!PQ.used?' cup':''}" style="left:${PQSEUIL[i]}%">${i===2&&!PQ.ko&&!PQ.used?PQI.cup:PQI.star}</u>`).join('')}</div>`;el.classList.add('sh');clearTimeout(PQ.tb);PQ.tb=setTimeout(()=>el.classList.remove('sh'),2400)}
+// question suivante
+function pqAsk(){PQ.fb=null;PQ.lock=false;PQ.out=new Set();document.body.classList.remove('pqok','pqko');if(!PQ.queue.length){pqEnd();return}
+  PQ.cur=PQ.queue[0];const loc=PQ.play==='loc',hov=pqHovM();PQ.pins.forEach((sp,i)=>{sp.visible=!hov&&(loc?!PQ.items[i].done:i===PQ.cur);if(sp.userData.c){pqPin(i,'#ffffff');sp.userData.c=0}});if(PQ.sh)pqShield(true);
+  if(!loc){const L=PQ.items,me=L[PQ.cur],cf=L.map((x,i)=>i).filter(i=>i!==PQ.cur&&L[i].fr!==me.fr),nr=cf.sort((a,b)=>L[a].pos.distanceTo(me.pos)-L[b].pos.distanceTo(me.pos)).slice(0,7),o=[];
+    for(const i of shuffle(nr).sort((a,b)=>(CONF[me.key+'>'+L[b].key]||0)-(CONF[me.key+'>'+L[a].key]||0)))if(o.length<2&&!o.some(j=>L[j].fr===L[i].fr))o.push(i);PQ.opts=shuffle([PQ.cur,...o])}
+  pqPaint();if(!loc)pqFocus(PQ.items[PQ.cur]);invalidate()}
+// un point est-il visible depuis cette direction ?
+function pqVis(it,d){occRc.set(_v.copy(it.pos).addScaledVector(d,PQ.v0[1]*4),_v2.copy(d).negate());occRc.firstHitOnly=true;occRc.far=PQ.v0[1]*4-.002;return!occRc.intersectObjects(pickList(),false).length}
+const _v2=new THREE.Vector3();
+function pqFocus(it){if(PQ.def.fit){const n=PQ.def.dir,c=it.pos.clone().lerp(PQ.v0[0],.2);c.addScaledVector(n,PQ.v0[0].clone().sub(c).dot(n));pqView(620,c);return}let d=camera.position.clone().sub(controls.target).normalize();if(!pqVis(it,d)){const c=(it.n?[it.n.clone().setY(it.n.y*.6).normalize(),it.n]:[]).concat(AZV),g=c.filter(a=>pqVis(it,a));if(g.length)d=(it.n?g[0]:g.sort((a,b)=>b.dot(d)-a.dot(d))[0]).clone()}
+  const c=it.pos.clone().lerp(PQ.v0[0],.25);flyTo(c,PQ.v0[1]*.92,d,620)}
+function pqShield(on){PQ.pins.forEach((sp,i)=>{if(sp.visible)pqPin(i,'#ffffff',on);sp.userData.c=on?1:0})}
 function pqHover(i){if(PQ.hv===i)return;PQ.hv=i;if(PQ.def.bone){LMU.uLmSel.value=i;invalidate()}else setHover(i>=0?PQ.items[i].part:null)}
-// survol : la structure (ou la zone du relief) sous le pointeur, si elle fait partie du quiz
+// survol (réglage) : la structure sous le pointeur, si elle fait partie du quiz
 function pqMap(h){if(!h||!h.part)return null;const d=PQ.def;
-  if(d.bone){if(h.part!==d.bone||!h.point)return null;let bi=-1,bd=1e9;PQ.items.forEach((it,i)=>{if(it.done)return;const x=it.s.distanceTo(h.point);if(x<bd){bd=x;bi=i}});return bi>=0&&bd<Math.max(PQ.items[bi].r*1.6,.008)?{pq:bi}:null}
-  const i=PQ.items.findIndex(it=>it.part===h.part&&!it.done);return i>=0?{pq:i}:null}
-function pqMark(i,ok){const it=PQ.items[i],sp=PQ.pins[i],bone=!!PQ.def.bone;
-  if(ok){it.done=true;if(sp){sp.userData.done=true;sp.material.map.dispose();sp.material.map=pqTex('#4fd47f',true);sp.material.needsUpdate=true}
-    if(bone){if(i<64)LMU.uLmC.value[i].set(GREEN.r,GREEN.g,GREEN.b)}else{const p=it.part;p.pqDone=true;p.flash=1;apply(p);setTimeout(()=>{p.flash=0;apply(p)},450)}}
-  else{if(sp){sp.material.color.set(0xff6050);setTimeout(()=>{sp.material.color.set(0xffffff);invalidate()},450)}
-    if(bone&&i<64){const c=LMU.uLmC.value[i].clone();LMU.uLmC.value[i].set(RED.r,RED.g,RED.b);setTimeout(()=>{if(!it.done)LMU.uLmC.value[i].copy(c);invalidate()},500)}
-    else if(!bone&&!sp){const p=it.part;p.flash=-1;apply(p);setTimeout(()=>{p.flash=0;apply(p)},450)}}
-  invalidate()}
-function pqClick(h){if(!PQ.started||!h||h.pq===undefined||!PQ.queue.length)return;const want=PQ.queue[0],i=h.pq;
-  {const w=PQ.items[want];if(!w.gr){w.gr=true;learn(w.key,i===want,{conf:i===want?null:PQ.items[i].key})}}
-  if(i===want){PQ.ok++;PQ.queue.shift();pqMark(i,true);if(PQ.hv===i){PQ.hv=-1;if(PQ.def.bone)LMU.uLmSel.value=-1;else setHover(null)}}
-  else{PQ.ko++;PQ.errs.add(want);pqMark(i,false);PQ.queue.push(PQ.queue.shift());toast('Non : c\'était « '+PQ.items[i].fr+' »')}
-  pqNext()}
-function pqNext(){invalidate();if(!PQ.queue.length){const pc=Math.round(PQ.ok/Math.max(1,PQ.ok+PQ.ko)*100);PQB[PQ.def.id]=Math.max(PQB[PQ.def.id]||0,pc);LS.set('pq',PQB);pqPaint(true)}else pqPaint()}
-function pqSkip(){if(!PQ.started||!PQ.queue.length)return;const w=PQ.queue.shift();PQ.ko++;PQ.errs.add(w);const it=PQ.items[w];if(!it.gr){it.gr=true;learn(it.key,false)}toast('C\'était ici : « '+it.fr+' »');
-  if(PQ.def.bone){LMU.uLmSel.value=w;flyTo(it.s,Math.max(PQ.def.bone.radius*.5,.03),it.n,450);setTimeout(()=>{LMU.uLmSel.value=-1;invalidate()},1400)}else{const p=it.part;p.flash=-1;apply(p);setTimeout(()=>{p.flash=0;apply(p)},1200)}
-  PQ.queue.push(w);pqNext()}
-function pqErrs(){const d=PQ.def,ix=[...PQ.errs];if(!ix.length)return;
-  pqStart(d.bone?Object.assign({},d,{id:d.id+'|err',title:d.title+' · erreurs',lm:ix.map(i=>PQ.items[i].li)}):Object.assign({},d,{id:d.id+'|err',title:d.title+' · erreurs',parts:ix.map(i=>PQ.items[i].part)}))}
+  if(d.bone){if(h.part!==d.bone||!h.point)return null;let bi=-1,bd=1e9;PQ.items.forEach((it,i)=>{if(it.done||PQ.out.has(i))return;const x=it.s.distanceTo(h.point);if(x<bd){bd=x;bi=i}});return bi>=0&&bd<Math.max(PQ.items[bi].r*1.6,.008)?{pq:bi}:null}
+  const i=PQ.items.findIndex((it,i)=>it.part===h.part&&!it.done&&!PQ.out.has(i));return i>=0?{pq:i}:null}
+function pqClick(h){if(!h||h.pq===undefined||PQ.lock||tw)return;if(PQ.st==='end'){pqShow(h.pq);return}if(PQ.st==='play'&&PQ.play==='loc')pqAnswer(h.pq)}
+function pqAnswer(i){if(PQ.lock||PQ.st!=='play')return;const w=PQ.cur,it=PQ.items[w],ok=i===w||PQ.items[i].fr===it.fr;pqHover(-1);
+  if(!ok&&PQ.sh){PQ.sh=false;if(PQ.play==='id')PQ.out.add(i);pqShield(false);pqFx('shield','Ouf !','Le bouclier a encaissé. Essaie encore.',900);pqPaint();return}
+  PQ.lock=true;PQ.fb={ok,i};PQ.res[w]=ok;ok?PQ.ok++:PQ.ko++;if(PQ.sh)pqShield(false),PQ.sh=false;learn(it.key,ok,{conf:ok?null:PQ.items[i].key});
+  document.body.classList.add(ok?'pqok':'pqko');if(!PQ.def.bone){it.part.flash=1;apply(it.part);if(!ok&&PQ.play==='loc'){PQ.items[i].part.flash=-1;apply(PQ.items[i].part)}}
+  PQ.pins[w].visible=true;pqPin(w,'#4fd47f');PQ.pins[w].userData.c=1;if(!ok&&PQ.play==='loc'){pqPin(i,'#f0604e');PQ.pins[i].userData.c=1}
+  pqPaint();if(ok)pqBar();invalidate();
+  PQ.tm=setTimeout(()=>{if(!PQ.def.bone){it.part.flash=0;apply(it.part);const o=PQ.items[i].part;o.flash=0;apply(o)}it.done=true;PQ.queue.shift();pqAsk()},ok?850:1700)}
+function pqJoker(k){if(PQ.st!=='play'||PQ.lock||!PQ.jk[k])return;if(k==='pass'&&PQ.queue.length<2){toast('C\'est la dernière question');return}if(k==='shield'&&PQ.sh)return;
+  const loc=PQ.play==='loc',bad=loc?PQ.items.map((_,i)=>i).filter(i=>i!==PQ.cur&&!PQ.items[i].done&&!PQ.out.has(i)):PQ.opts.filter(i=>i!==PQ.cur&&!PQ.out.has(i));if(k==='bomb'&&bad.length<2){toast('Il ne reste plus assez de réponses à retirer');return}
+  PQ.jk[k]--;PQ.used=true;PQ.lock=true;pqFx(k,...PQJ[k],1150);pqPaint();PQ.tm=setTimeout(()=>{PQ.lock=false;
+    if(k==='pass'){PQ.queue.push(PQ.queue.shift());pqAsk()}
+    else if(k==='shield'){PQ.sh=true;pqShield(true);pqPaint();invalidate()}
+    else{const kill=shuffle(bad).slice(0,loc?Math.ceil(bad.length*.6):1);for(const i of kill){PQ.out.add(i);if(loc&&PQ.pins[i].visible){_v.copy(PQ.pins[i].position).project(camera);const e=document.createElement('i');e.className='burst';e.style.cssText=`left:${(_v.x+1)/2*innerWidth}px;top:${(1-_v.y)/2*innerHeight}px`;document.body.appendChild(e);setTimeout(()=>e.remove(),520);PQ.pins[i].visible=false}}pqPaint();invalidate()}},1000)}
+function pqFx(k,t,d,ms){const el=$('#pqFx');el.className='';el.innerHTML=`<div class="${k}"><b>${t}</b>${PQI[k]}<span>${d}</span></div>`;void el.offsetWidth;el.className='on';clearTimeout(PQ.tf);PQ.tf=setTimeout(()=>{el.className=''},ms)}
+function pqEnd(){const n=PQ.items.length,pc=Math.round(PQ.ok/n*100),id=PQ.def.id;PQ.st='end';PQ.seen=false;PQ.sel=-1;PQB[id]=Math.max(PQB[id]||0,pc);LS.set('pq',PQB);if(pc===100&&!PQ.used){PQTR[id]=1;LS.set('pqt',PQTR)}
+  PQ.pins.forEach((sp,i)=>{sp.visible=true;PQ.items[i].done=false;pqPin(i,PQ.res[i]?'#4fd47f':'#f0604e');sp.userData.c=1});pqPaint();pqView();if(PQ.ok)pqBar();invalidate()}
+// fin de partie : toucher un point donne son nom
+function pqShow(i){const o=PQ.items[PQ.sel];if(o&&!PQ.def.bone){o.part.flash=0;apply(o.part)}PQ.sel=i;const it=PQ.items[i];if(PQ.def.bone)LMU.uLmSel.value=i;else{it.part.flash=PQ.res[i]?1:-1;apply(it.part)}pqPaint();invalidate()}
 // pastilles cachées derrière une structure : atténuées et non cliquables
-function pqUpdatePins(){if(!PQ.on||!PQ.pins.length)return;const pl=pickList(),k=(.02*(MOBILE?1.22:1))*CFG.pin*THREE.MathUtils.clamp(camera.aspect*1.1,.6,1);
-  for(const sp of PQ.pins){_v.copy(sp.position).sub(camera.position);const d=_v.length();occRc.set(camera.position,_v.normalize());occRc.far=Math.max(0,d-.0015);occRc.firstHitOnly=true;
-    const occ=occRc.intersectObjects(pl,false).length>0;sp.userData.occ=occ;sp.material.opacity=occ?.28:1;sp.scale.setScalar(k*(occ?.72:sp.userData.done?.85:1))}}
-function pqQuit(toNav){pqClear();PQ.on=INPQ=false;document.body.classList.remove('inpq');$('#pq').classList.remove('on');parts.forEach(p=>p.flash=0);if(PQ.snap)restore(PQ.snap);
-  if(PQ.cam)tw={t0:performance.now(),ms:500,p0:camera.position.clone(),p1:PQ.cam[0],q0:controls.target.clone(),q1:PQ.cam[1]};invalidate();if(toNav)navOpen('quiz')}
-$('#pqTop').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;if(b.dataset.p==='quit')pqQuit(true);else pqStart(PQ.def)});
-$('#pq').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;
-  if(a==='go'){PQ.started=true;pqPaint()}else if(a==='skip')pqSkip();else if(a==='errs')pqErrs();else if(a==='quit')pqQuit();else if(a==='nav')pqQuit(true);else pqStart(PQ.def)});
+function pqUpdatePins(){if(!PQ.on||!PQ.pins.length)return;const pl=pickList(),k=(.021*(MOBILE?1.22:1))*CFG.pin*THREE.MathUtils.clamp(camera.aspect*1.1,.6,1);
+  for(const sp of PQ.pins){if(!sp.visible)continue;_v.copy(sp.position).sub(camera.position);const d=_v.length();occRc.set(camera.position,_v.normalize());occRc.far=Math.max(0,d-.0015);occRc.firstHitOnly=true;const i=sp.userData.i,big=PQ.st==='end'&&PQ.sel===i||PQ.fb&&i===PQ.cur?1.35:1;
+    const oh=occRc.intersectObjects(pl,false)[0],occ=!!oh&&d-oh.distance>.011&&!(PQ.play==='id'&&PQ.st==='play')&&!(PQ.fb&&i===PQ.cur);sp.userData.occ=occ;sp.material.opacity=occ?.28:1;sp.scale.setScalar(k*(occ?.72:big))}}
+function pqQuit(toNav){headL.intensity=0;pqClear();PQ.on=INPQ=false;PQ.st='';document.body.classList.remove('inpq','pqmenu');$('#pq').className='';parts.forEach(p=>p.flash=0);if(PQ.snap)restore(PQ.snap);sheetOffset();
+  if(PQ.cam)tw={t0:performance.now(),ms:500,p0:camera.position.clone(),p1:PQ.cam[0],q0:controls.target.clone(),q1:PQ.cam[1]};invalidate();if(toNav){navOpen(PQ.back);if(PQ.back==='quiz')$('#navBody').scrollTop=NAV.qsc||0}}
+function pqZoom(k){const d=camera.position.clone().sub(controls.target);tw={t0:performance.now(),ms:260,p0:camera.position.clone(),p1:controls.target.clone().add(d.multiplyScalar(k)),q0:controls.target.clone(),q1:controls.target.clone()};invalidate()}
+$('#pqTop').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p;if(a==='quit')pqQuit(true);else if(a==='in')pqZoom(.78);else if(a==='out')pqZoom(1.28);else if(a==='see'){const d=PQ.def;pqQuit();pageSerie(d).on('see')}else pqStart(PQ.def)});
+$('#pq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.p;if(b.dataset.j)pqJoker(b.dataset.j);else if(b.dataset.o)PQ.out.has(+b.dataset.o)||pqAnswer(+b.dataset.o);else if(a==='loc'||a==='id')pqGo(a);else if(a==='again')pqStart(PQ.def);else if(a==='next'){const d=PQ.def.next();if(d)qdPlay(d);else pqQuit(true)}});
+$('#pqFx').onclick=()=>{$('#pqFx').className=''};
+function pqKey(k){if(k==='escape')pqQuit(true);else if(PQ.st==='play'&&PQ.play==='id'&&/^[1-3]$/.test(k)){const b=$$('#pq [data-o]')[+k-1];if(b&&!b.classList.contains('out'))b.click()}}
 $('#navBody').addEventListener('click',e=>{const f=e.target.closest('[data-nf]');
   if(f){NAV.f=f.dataset.nf;navRender();return}
   const pg=NAV.stack[NAV.stack.length-1];if(pg.tap&&pg.tap(e))return;if(progAct(e))return;
@@ -1570,7 +1639,8 @@ $('#navBody').addEventListener('click',e=>{const f=e.target.closest('[data-nf]')
   const cp=e.target.closest('[data-cmp]');if(cp){const i=cp.dataset.cmp.indexOf('>');compareView(cp.dataset.cmp.slice(0,i),cp.dataset.cmp.slice(i+1));return}
   const b=e.target.closest('.ncard');if(b)NAV.cards[+b.dataset.i].go()});
 $('#navBody').addEventListener('change',e=>{if(e.target.id==='pgEx'){PROG.exam=e.target.value;LS.set('prog',PROG);toast(examLeft()?'Examen dans '+examLeft()+' jours : les révisions s\'adaptent':'Pas de date d\'examen')}});
-$('#navBackBtn').onclick=()=>NAV.stack.length>1?navBack():navClose();$('#navClose').onclick=navClose;$('#navGrid').onclick=()=>{NAV.grid=!NAV.grid;LS.set('navgrid',NAV.grid);navRender()};
+$('#navBackBtn').onclick=()=>{if(NAV.stack.length>1)navBack();else if(NAV.mode==='rev'){NAV.mode='quiz';NAV.stack=[];navPush(pageHome());$('#navBody').scrollTop=NAV.qsc||0}else navClose()};$('#navClose').onclick=navClose;$('#navGrid').onclick=()=>{if(NAV.stack.length===1&&NAV.mode==='quiz'){NAV.qg=!NAV.qg;LS.set('qgrid',NAV.qg)}else{NAV.grid=!NAV.grid;LS.set('navgrid',NAV.grid)}navRender(true)};NAV.qg=LS.get('qgrid',false);
+$('#navRev').onclick=()=>{NAV.qsc=$('#navBody').scrollTop;NAV.mode='rev';NAV.stack=[];navPush(pageHome())};
 $('#navSearch').oninput=e=>{NAV.q=e.target.value;navRender()};$('#navSearch').addEventListener('keydown',e=>e.stopPropagation());
 $$('#navTabs button').forEach(b=>b.onclick=()=>{NAV.mode=b.dataset.m;const d=NAV.stack.length;NAV.stack=[];navPush(pageHome())});
 // ------------------------------------------------------------------ démarrage
@@ -1590,6 +1660,7 @@ if(innerWidth<900)leftOpen(false);
 (async()=>{
   try{CAT=await (await fetch((SEX==='f'?'data/catalog_f.json':'data/catalog.json')+'?v='+VER)).json()}catch(e){$('#splashMsg').className='err';$('#splashMsg').textContent="Données introuvables (data/catalog.json). Lance l'appli avec « Lancer l'atlas.command ».";return}
   indexCatalog();viewsPane();requestAnimationFrame(loop);
+  if(SEX==='m')fetch('data/quiz.json?v='+VER).then(r=>r.json()).then(d=>{let n=0;for(const k in d)d[k].forEach(e=>e.f=e.f??n++);QZ=d;if(NAV.on&&NAV.mode==='quiz'&&NAV.stack.length===1)navRender(true)}).catch(()=>{});
   fetch('data/muscles.json?v='+VER).then(r=>r.json()).then(d=>{MUS=d;if(S.sel)card()}).catch(()=>{});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   try{await setSys(SYSID.squelette,true)}catch{}
@@ -1675,7 +1746,7 @@ function tyStart(def){navClose();NAV.last=def;TY.def=def;if(!TY.on){TY.snap=snap
   tyUI()}
 function tyQuit(toNav){if(!TY.on)return;TY.on=false;renderer.setClearColor(0x000000,0);document.body.classList.remove('tyon');$('#ty').classList.remove('on');tyPiv.clear();TY.M=null;
   renderer.autoClear=true;renderer.setPixelRatio(TY.dpr||curDpr);renderer.setSize(innerWidth,innerHeight,false);renderer.setScissorTest(false);
-  if(TY.snap)restore(TY.snap);if(TY.cam)tw={t0:performance.now(),ms:10,p0:camera.position.clone(),p1:TY.cam[0],q0:controls.target.clone(),q1:TY.cam[1]};invalidate();if(toNav)navOpen('quiz')}
+  if(TY.snap)restore(TY.snap);if(TY.cam)tw={t0:performance.now(),ms:10,p0:camera.position.clone(),p1:TY.cam[0],q0:controls.target.clone(),q1:TY.cam[1]};invalidate();if(toNav)navOpen('rev')}
 const tyL=c=>/[a-z0-9]/.test(tyF(c));
 function tyF(c){return c.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
 const tyNm=it=>it.fr.replace(/\s*\([^)]*\)/g,'').replace(/œ/g,'oe').replace(/Œ/g,'Oe').replace(/æ/g,'ae').replace(/\s+/g,' ').trim();
@@ -1727,4 +1798,4 @@ addEventListener('keydown',e=>{if(!TY.on)return;if(e.metaKey||e.ctrlKey)return;c
   if(TY.st==='end'&&k==='Enter'){e.preventDefault();tyStart(TY.def);return}
   if(k==='Tab'){e.preventDefault();tyHint();return}if(k==='Enter'){e.preventDefault();tySkip();return}
   if(k.length===1){e.preventDefault();tyKey(k)}});
-window.__atlas={TY,soloSys,setClip,setExplode,BAT,setBat,CFG,applyCfg,tyStart,renderer,scene,THREE,parts,SYS,S,LM,Q,PQ,NAV,CAT,camera,controls,select,isolate,openLm,openIns,setSys,MEM,LOG,SUSP,CONF,PROG,LEG,legSet,dailyStart,studyStart,sesStart,itemOf,judge,musFr,get MUS(){return MUS},setKeys,openZone,quizAnswer,quizNext,nvOf,nvPart,learn,keyLabel,factOpts,compareView,linkNerve,openKey,stOf,invalidate,pqStart,navOpen,applyView,VIEWS,quizSets,grpOf,SYSID,get CURV(){return CURV}};
+window.__atlas={pqGo,pqDist,pqUpdatePins,stopTw(){tw=null},ground,qdPlay,pqView,ctxOf,regParts,uniq,NREG,showSet,pbox,pkey,title,lmKey,pqAnswer,pqStart0:0,qdOf,catDefs,PQB,PQTR,TY,soloSys,setClip,setExplode,BAT,setBat,CFG,applyCfg,tyStart,renderer,scene,THREE,parts,SYS,S,LM,Q,PQ,NAV,CAT,camera,controls,select,isolate,openLm,openIns,setSys,MEM,LOG,SUSP,CONF,PROG,LEG,legSet,dailyStart,studyStart,sesStart,itemOf,judge,musFr,get MUS(){return MUS},setKeys,openZone,quizAnswer,quizNext,nvOf,nvPart,learn,keyLabel,factOpts,compareView,linkNerve,openKey,stOf,invalidate,pqStart,navOpen,applyView,VIEWS,quizSets,grpOf,SYSID,get CURV(){return CURV}};

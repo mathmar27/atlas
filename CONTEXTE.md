@@ -33,23 +33,28 @@ Priorités : fluidité, quiz d'entraînement, os et reliefs osseux précis, ergo
 | 28 | morphologie féminine (déformation du modèle de base) |
 | 45 | systèmes |
 | 91 | scène |
-| 162 | données |
-| 420 | pointage |
-| 468 | sélection, visibilité, annulation |
-| 500 | reliefs osseux |
-| 581 | insertions musculaires |
-| 601 | carte |
-| 731 | liste et recherche |
-| 782 | systèmes : un seul contrôle, de la surface à la profondeur ; la cible à droite de chaque ligne affiche le syst |
-| 793 | barre d'outils |
-| 874 | vue éclatée (locale, progressive) et dissection |
-| 903 | vues par région, articulation et appareil |
-| 952 | panneau de réglages |
-| 988 | apprentissage : une seule mémoire pour tous les quiz |
-| 1193 | planches : noms reliés aux structures visibles, ou planche muette pour s'interroger |
-| 1231 | navigateur (Atlas / Quiz) et quiz à pastilles |
-| 1576 | démarrage |
-| 1603 | quiz « Écrire le nom » (scène dédiée, légère) |
+| 164 | données |
+| 422 | pointage |
+| 470 | sélection, visibilité, annulation |
+| 502 | reliefs osseux |
+| 583 | insertions musculaires |
+| 603 | carte |
+| 733 | liste et recherche |
+| 784 | systèmes : un seul contrôle, de la surface à la profondeur ; la cible à droite de chaque ligne affiche le syst |
+| 795 | barre d'outils |
+| 876 | vue éclatée (locale, progressive) et dissection |
+| 905 | vues par région, articulation et appareil |
+| 954 | panneau de réglages |
+| 990 | apprentissage : une seule mémoire pour tous les quiz |
+| 1195 | planches : noms reliés aux structures visibles, ou planche muette pour s'interroger |
+| 1233 | navigateur (Atlas / Quiz) et quiz à pastilles |
+| 1646 | démarrage |
+| 1674 | quiz « Écrire le nom » (scène dédiée, légère) |
+
+## Quiz (v105) — même organisation et mêmes règles qu'Anatomy Learning, dessins propres à Atlas
+- Page Quiz (`pageQuiz`, `quizListHtml`) : catégories repliables, étoiles / trophées, une ligne par quiz avec jauge à 3 segments. Le reste (révision espacée, séries, « Écrire le nom ») est derrière le bouton « Révision » (`NAV.mode='rev'`).
+- `data/quiz.json` : quiz calculés à l'avance par `outils/gq.mjs` (angle `d`, cadre `c/w/h`, structures `p` et points `a`, ou os `b` et reliefs `l`, `x` = le reste en transparence, `f` = n° de vignette dans `data/qth/`). **À régénérer si les modèles, les noms anglais ou les groupes `GRP` changent**, puis `outils/th.mjs` pour les vignettes.
+- Partie (`PQ`) : `pqStart` → menu → `pqGo('loc'|'id')` → `pqAsk` / `pqAnswer` → `pqEnd`. Jokers `pqJoker`. Scores `atlas.pq` (meilleur %), trophées `atlas.pqt`. Femme : pas de quiz.json, séries calculées à la volée.
 
 ## Apprentissage (v104)
 - **Une seule mémoire** pour tous les quiz : `MEM[clé]=[niveau 0-6, échéance, vues, justes, dernière, oublis]` (localStorage `atlas.srs`). Clés : `système|nom anglais`, `lm|os|relief`, `fi|muscle|champ` (1 origine, 2 terminaison, 3 innervation, 4 action). Toute réponse passe par `learn(clé, juste, {hard, conf})`. Intervalles `IV` : 1, 3, 7, 16, 35, 90 jours, raccourcis si `PROG.exam` est défini.
