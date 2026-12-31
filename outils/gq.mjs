@@ -25,14 +25,26 @@ const only=process.argv[2];for(const s of ['squelette','articulations','muscles'
   const res=[];const push=(q,v,ps,sc,x,no)=>{const e=ext(ps,v.d);res.push({s:q.id,t:q.t,v:v.n,d:f3(v.d),c:f3(e.c),w:+e.w.toFixed(4),h:+e.h.toFixed(4),p:ps.map(z=>z.base),a:ps.flatMap(z=>f3(sc.R.get(z).at)),...(x?{x:1}:{})})};
   // points trop proches à l'écran : on garde l'ancrage, mais on limite le nombre par vue
   const gs=new Map();for(const q of A.quizSets(s,r).sets){if(!gs.has(q.g))gs.set(q.g,{id:q.id,t:q.g,c:[]});gs.get(q.g).c.push(...q.c)}
-  for(const q of gs.values()){const bone=sid==='squelette',cx=bone?{solid:A.regParts(s,r),gh:[]}:A.ctxOf(s,q.c),solid=[...new Set(q.c.concat(cx.solid))],ms=solidM(solid);let left=new Set(q.c),guard=0;const used=new Set(),DR=dirsOf(q.t);
-   while(left.size>=2&&guard++<5){let bv=null;for(const v of DR){if(used.has(v))continue;const sc=scan(q.c,ms,v.d,48),vis=q.c.filter(z=>sc.R.has(z)&&(sc.R.get(z).n>=3||sc.R.get(z).k>=1&&sc.R.get(z).n>=1&&z.radius<.03)),nw=vis.filter(z=>left.has(z)).length,score=Math.min(nw,16)+(DR.indexOf(v)<1?1.4:DR.indexOf(v)<3?.6:0);if(!bv||score>bv.score)bv={v,score,nw}}
-     if(!bv||bv.nw<2)break;used.add(bv.v);const sc=scan(q.c,ms,bv.v.d,110);let ps=q.c.filter(z=>sc.R.has(z));const nv=ps.filter(z=>left.has(z));if(nv.length<2)break;if(guard>1&&nv.length<3)break;
-     if(ps.length<3)break;if(guard>1){const o=ps.filter(z=>!left.has(z)).sort((a,b)=>sc.R.get(b).n-sc.R.get(a).n).slice(0,Math.max(0,9-nv.length));ps=ps.filter(z=>left.has(z)||o.includes(z))}if(ps.length>16)ps=ps.sort((a,b)=>left.has(b)-left.has(a)||sc.R.get(b).n-sc.R.get(a).n).slice(0,16);push(q,bv.v,ps,sc);ps.forEach(z=>left.delete(z));await new Promise(r=>setTimeout(r))}
-   if(left.size){// structures profondes : les autres sont estompées
-     let ps=[...left].slice(0,16);if(ps.length<4){const c=new V3();ps.forEach(z=>c.add(z.center));c.divideScalar(ps.length);ps=ps.concat(q.c.filter(z=>!left.has(z)).sort((a,b)=>a.center.distanceTo(c)-b.center.distanceTo(c)).slice(0,5-ps.length))}
-     let bv=null;const m2=solidM(ps);for(const v of DR){const sc=scan(ps,m2,v.d,60),n=ps.filter(z=>sc.R.has(z)).length+(DR.indexOf(v)<2?.6:0);if(!bv||n>bv.n)bv={v,n}}
-     const sc=scan(ps,m2,bv.v.d,110);const vis=ps.filter(z=>sc.R.has(z));if(vis.length>=2)push(q,bv.v,vis,sc,1);left=new Set([...left].filter(z=>!vis.includes(z)));if(left.size)(window.__miss=window.__miss||[]).push(...[...left].map(z=>z.name))}}
+  // part visible d'une structure : échantillon de sa surface vue de d, puis on regarde ce qui est réellement devant
+  const TAU=.42,SP=new Map(),far=new V3();
+  function samp(z,d){const k=z.id+'|'+f3(d);if(SP.has(k))return SP.get(k);const e=ext([z],d),{X,Y,m}=e,S=Math.max(m[1]-m[0],m[3]-m[2])/24,o=new V3(),nd=d.clone().negate(),out=[];
+   for(let b=m[2]+S/2;b<m[3];b+=S)for(let a=m[0]+S/2;a<m[1];a+=S){o.set(0,0,0).addScaledVector(X,a).addScaledVector(Y,b).addScaledVector(d,m[5]+.05);rc.set(o,nd);const h=rc.intersectObjects(z.meshes,false)[0];if(h)out.push(h.point.clone())}
+   if(out.length<14){const v=new V3();for(const me of z.meshes){const P=me.geometry.attributes.position,st=Math.max(1,P.count/70|0);for(let i=0;i<P.count;i+=st){v.fromBufferAttribute(P,i).applyMatrix4(me.matrixWorld);rc.set(o.copy(v).addScaledVector(d,3),nd);const h=rc.intersectObjects(z.meshes,false)[0];if(h&&h.point.distanceTo(v)<.0008)out.push(v.clone())}}}
+   SP.set(k,out);return out}
+  function frac(z,ms,d){const P=samp(z,d);if(!P.length)return 0;const nd=d.clone().negate(),o=new V3();let n=0;for(const q of P){rc.set(o.copy(q).addScaledVector(d,3),nd);const h=rc.intersectObjects(ms,false)[0];if(h&&(h.object.userData.part===z||h.point.distanceTo(q)<.0008))n++}return n/P.length}
+  const allOk=(ps,d,t=TAU)=>{const m=solidM(ps);return ps.every(z=>frac(z,m,d)>=t)};
+  for(const q of gs.values()){const bone=sid==='squelette',cx=bone?{solid:A.regParts(s,r),gh:[]}:A.ctxOf(s,q.c),solid=[...new Set(q.c.concat(cx.solid))],ms=solidM(solid);let left=new Set(q.c),guard=0;const used=new Set(),DR=dirsOf(q.t),FV=new Map();
+   for(const v of DR)FV.set(v,new Map(q.c.map(z=>[z,frac(z,ms,v.d)])));await new Promise(r=>setTimeout(r));
+   // vues normales : seulement les structures dont une bonne partie se voit vraiment
+   while(left.size>=2&&guard++<5){let bv=null;for(const v of DR){if(used.has(v))continue;const F=FV.get(v),nw=q.c.filter(z=>left.has(z)&&F.get(z)>=TAU).length,score=Math.min(nw,16)+(DR.indexOf(v)<1?1.4:DR.indexOf(v)<3?.6:0);if(!bv||score>bv.score)bv={v,score,nw}}
+     if(!bv||bv.nw<2||guard>1&&bv.nw<3)break;used.add(bv.v);const F=FV.get(bv.v),sc=scan(q.c,ms,bv.v.d,110);let ps=q.c.filter(z=>F.get(z)>=TAU&&sc.R.has(z));const nv=ps.filter(z=>left.has(z));if(ps.length<3||nv.length<2)continue;
+     if(guard>1){const o=ps.filter(z=>!left.has(z)).sort((a,b)=>sc.R.get(b).n-sc.R.get(a).n).slice(0,Math.max(0,9-nv.length));ps=ps.filter(z=>left.has(z)||o.includes(z))}if(ps.length>16)ps=ps.sort((a,b)=>left.has(b)-left.has(a)||F.get(b)-F.get(a)).slice(0,16);push(q,bv.v,ps,sc);ps.forEach(z=>left.delete(z));await new Promise(r=>setTimeout(r))}
+   // plans profonds : on retire ce qui est devant, couche par couche
+   guard=0;while(left.size&&guard++<9){const T=[...left],m=solidM(T);let bv=null;for(const v of DR){const F=T.map(z=>[z,frac(z,m,v.d)]).filter(x=>x[1]>=TAU),sco=Math.min(F.length,14)+(DR.indexOf(v)<2?.6:0);if(!bv||sco>bv.sco)bv={v,sco,ps:F.sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,14)}}
+     let ps=bv.ps;if(!ps.length)ps=[T[0]];const want=ps.length>=6?0:6-ps.length;let add=0;const c=new V3();ps.forEach(z=>c.add(z.center));c.divideScalar(ps.length);
+     for(const t of [TAU,.3]){if(ps.length+add<4||t===TAU)for(const z of q.c.filter(z=>!ps.includes(z)).sort((a,b)=>a.center.distanceTo(c)-b.center.distanceTo(c)).slice(0,40)){if(ps.length>=6||add>=want)break;if(allOk([...ps,z],bv.v.d,t)){ps=[...ps,z];add++}}if(ps.length>=4)break}
+     const sc=scan(ps,solidM(ps),bv.v.d,110),vis=ps.filter(z=>sc.R.has(z));const nw=vis.filter(z=>left.has(z));
+     if(vis.length>=3&&nw.length){push(q,bv.v,vis,sc,1);nw.forEach(z=>left.delete(z))}else{const z=ps.find(z=>left.has(z));left.delete(z);(window.__miss=window.__miss||[]).push(q.t+' : '+z.name)}await new Promise(r=>setTimeout(r))}}
   const shuf=a=>a.map((x,i)=>[Math.sin(i*7.3+a.length),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   // reliefs osseux : chaque os sous plusieurs angles
   if(sid==='squelette')for(const p of A.uniq(A.regParts(s,r)).map(q=>(A.pbox(q),q)).sort((a,b)=>b.center.y-a.center.y)){A.openLm(p);const L=A.LM.list;if(L.length<4)continue;const it=A.LM.list.map((l,i)=>({i,s:l.s.clone(),n:l.n.clone()}));const ms=p.meshes;

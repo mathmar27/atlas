@@ -1,0 +1,9 @@
+// contrôle : part réellement visible de chaque structure, dans la scène telle que l'appli l'affiche (à l'ouverture)
+import {open} from './lib.mjs';import fs from 'fs';const {b,p}=await open({w:1200,h:850});p.setDefaultTimeout(3e6);
+if(process.env.J)await p.context().route('**/data/quiz.json*',r=>r.fulfill({path:process.env.J,contentType:'application/json'})),await p.reload();
+await p.waitForFunction(()=>window.__atlas&&__atlas.SYS.filter(s=>!s.internal).every(s=>s.state==='ready')&&__atlas.catDefs('squelette|tc')[0].e,null,{timeout:300000});
+const r=await p.evaluate(async()=>{const A=__atlas,T=A.THREE,P=A.PQ,V=T.Vector3,rc=new T.Raycaster();rc.firstHitOnly=true;const bad=[],hist=[0,0,0,0,0];let n=0,nq=0;
+ for(const s of ['squelette','articulations','muscles','vaisseaux','nerfs','visceres'])for(const r of ['tc','tr','ms','mi'])for(const d of A.catDefs(s+'|'+r)||[]){if(d.e.b)continue;nq++;await A.qdPlay(d);const cam=d.fit.c.clone().addScaledVector(d.dir,A.pqDist()),ms=A.parts.filter(q=>!q.hidden&&!q.ghost&&q.sys.on).flatMap(q=>q.meshes);
+  const all=ms;for(const it of P.items){const q=it.part;let vis=0,tot=0;const v=new V(),dir=new V();for(const m of q.meshes){const G=m.geometry.attributes.position,st=Math.max(1,G.count/40|0);for(let i=0;i<G.count;i+=st){v.fromBufferAttribute(G,i).applyMatrix4(m.matrixWorld);dir.copy(v).sub(cam);const L=dir.length();dir.divideScalar(L);rc.set(cam,dir);rc.far=L+1;const own=rc.intersectObjects(q.meshes,false)[0];if(!own||own.distance<L-.0015)continue;tot++;const h=rc.intersectObjects(all,false)[0];if(h&&(h.object.userData.part===q||h.distance>L-.001))vis++}}
+   const f=tot?vis/tot:1;n++;hist[Math.min(4,f*5|0)]++;if(f<.25)bad.push(d.name+' : '+it.fr+' '+Math.round(f*100)+'%')}await new Promise(r=>setTimeout(r))}
+ return{nq,n,hist,bad}});console.log(JSON.stringify([r.nq,r.n,r.hist,r.bad.length]));console.log(r.bad.join('\n'));console.log(p.errs.filter(e=>!/TUNNEL|404/.test(e)).slice(0,3));await b.close()

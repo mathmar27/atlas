@@ -1,0 +1,5 @@
+// vignettes de l'atlas : data/vth/N.webp (après : conversion par vth.py)
+import {open} from './lib.mjs';import fs from 'fs';fs.mkdirSync('vthp',{recursive:true});const {b,p}=await open({w:760,h:760,cfg:process.env.F?{sex:'f'}:null});p.setDefaultTimeout(3e6);
+await p.addStyleTag({content:'html,body{background:none!important}body>*:not(canvas){display:none!important}'});const L=process.env.L?process.env.L.split(',').map(Number):null;
+const n=await p.evaluate(()=>__atlas.AVL.length);for(let i=0;i<n;i++){if(L&&!L.includes(i))continue;const r=await p.evaluate(async i=>{const A=__atlas;A.CFG.ground=false;A.ground.visible=false;await A.openView(i,true);A.ground.visible=false;return[A.AVL[i][0],A.parts.filter(q=>q.sys.on&&!q.hidden&&!q.ghost).length,A.parts.filter(q=>q.ghost).length]},i);console.log(i,r.join(' '));await p.waitForTimeout(900);await p.evaluate(()=>{__atlas.ground.visible=false;__atlas.invalidate&&__atlas.invalidate()});await p.waitForTimeout(300);await p.screenshot({path:`${process.env.F?'vthpf':'vthp'}/${i}.png`,omitBackground:true})}
+console.log(p.errs.filter(e=>!/TUNNEL|404/.test(e)).slice(0,5));await b.close()

@@ -33,23 +33,35 @@ Priorités : fluidité, quiz d'entraînement, os et reliefs osseux précis, ergo
 | 28 | morphologie féminine (déformation du modèle de base) |
 | 45 | systèmes |
 | 91 | scène |
-| 164 | données |
-| 422 | pointage |
-| 470 | sélection, visibilité, annulation |
-| 502 | reliefs osseux |
-| 583 | insertions musculaires |
-| 603 | carte |
-| 733 | liste et recherche |
-| 784 | systèmes : un seul contrôle, de la surface à la profondeur ; la cible à droite de chaque ligne affiche le syst |
-| 795 | barre d'outils |
-| 876 | vue éclatée (locale, progressive) et dissection |
-| 905 | vues par région, articulation et appareil |
-| 954 | panneau de réglages |
-| 990 | apprentissage : une seule mémoire pour tous les quiz |
-| 1195 | planches : noms reliés aux structures visibles, ou planche muette pour s'interroger |
-| 1233 | navigateur (Atlas / Quiz) et quiz à pastilles |
-| 1646 | démarrage |
-| 1674 | quiz « Écrire le nom » (scène dédiée, légère) |
+| 165 | données |
+| 423 | pointage |
+| 471 | sélection, visibilité, annulation |
+| 503 | reliefs osseux |
+| 584 | insertions musculaires |
+| 604 | carte |
+| 735 | liste et recherche |
+| 786 | systèmes : un seul contrôle, de la surface à la profondeur ; la cible à droite de chaque ligne affiche le syst |
+| 797 | barre d'outils |
+| 878 | vue éclatée (locale, progressive) et dissection |
+| 907 | vues par région, articulation et appareil |
+| 923 | panneau de réglages |
+| 959 | apprentissage : une seule mémoire pour tous les quiz |
+| 1164 | planches : noms reliés aux structures visibles, ou planche muette pour s'interroger |
+| 1202 | navigateur (Atlas / Quiz) et quiz à pastilles |
+| 1403 | atlas : une galerie de vues prêtes ; un clic ouvre la vue |
+| 1677 | démarrage |
+| 1705 | quiz « Écrire le nom » (scène dédiée, légère) |
+
+## Interface v3 (v106)
+- Barre fixe `#top` : logo (`goHome` = squelette de départ), Modèle · Atlas · Quiz · Révision (`#navTabs`, `tabsUI`). Panneau gauche ancré : systèmes, puis « Toutes les structures » repliée (`#listD`, l'arbre n'est construit que s'il est ouvert). Modèle homme/femme et couches spéciales : dans Réglages.
+- Style : aplats neutres, pas de flou ni de dégradé (coût GPU), polices locales `fonts/` (Newsreader pour titres et latin, Instrument Sans pour l'interface). Bloc CSS « interface v3 » en fin de feuille : c'est lui qui fait foi.
+- Atlas = `AVM` (homme) / `AVF` (femme) : liste de vues déclaratives, `openView(i)` les ouvre, `viewStep` passe à la suivante. Clés : voir le commentaire au-dessus de `OSV`. Vignettes fixes `data/vth/N.webp` (`vthf` pour la femme), **N = position dans la liste : à régénérer avec `outils/vth.mjs` + `vth.py` si on ajoute ou déplace une vue**.
+- Transparence par lots : `BAT.h` redessine les lots de `BAT.g` avec l'opacité lue dans la texture (canal t1.a). Une vue « fantôme » coûte ~25 dessins au lieu de ~1000.
+- Modèle femme : les boîtes min/max des .glb sont fausses, `pbox` les recalcule.
+- Écriture (`TY`) : `tyPlan` découpe en groupes de ~5 noms vus 3 fois (guide, mask, free) ; fond fondu en un maillage (`tyMerge`) ; seul le passage de mémoire compte pour la révision espacée.
+
+## Visibilité dans les quiz
+`outils/gq.mjs` mesure la part visible de chaque structure (`frac`, seuil `TAU` = 42 %). Ce qui est caché part dans une vue « plan profond » (`x`) où ce qui gêne est transparent. Contrôle dans l'appli : `outils/visq.mjs`.
 
 ## Quiz (v105) — même organisation et mêmes règles qu'Anatomy Learning, dessins propres à Atlas
 - Page Quiz (`pageQuiz`, `quizListHtml`) : catégories repliables, étoiles / trophées, une ligne par quiz avec jauge à 3 segments. Le reste (révision espacée, séries, « Écrire le nom ») est derrière le bouton « Révision » (`NAV.mode='rev'`).
