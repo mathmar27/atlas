@@ -836,7 +836,9 @@ function capMatOf(mt){if(!mt.userData.capM){const m=new THREE.MeshBasicMaterial(
 const _hsl={h:0,s:0,l:0};
 function capMatP(p,mt){if(!p._capM){const b=capMatOf(mt),m=b.clone();m.userData.kind=b.userData.kind;m.onBeforeCompile=capCompile;m.customProgramCacheKey=b.customProgramCacheKey;m.polygonOffset=true;m.polygonOffsetFactor=0;m.polygonOffsetUnits=b.polygonOffsetUnits;
   const h=hash(p.base),r=k=>((Math.imul(h^(k*2654435761),2246822507)>>>0)%1000)/1000,bone=(mt.userData.kind|0)===0&&p.sys.id==='squelette';
-  m.color=b.color.clone();m.color.getHSL(_hsl);const a=bone?.35:1;m.color.setHSL((_hsl.h+(r(1)-.5)*.045*a+1)%1,Math.min(1,_hsl.s*(.85+r(2)*.3*a)),Math.max(.12,Math.min(.88,_hsl.l*(1+(r(3)-.5)*.42*a))));p._capM=m}return p._capM}
+  m.color=b.color.clone();m.color.getHSL(_hsl);const a=bone?.35:1;m.color.setHSL((_hsl.h+(r(1)-.5)*.045*a+1)%1,Math.min(1,_hsl.s*(.85+r(2)*.3*a)),Math.max(.12,Math.min(.88,_hsl.l*(1+(r(3)-.5)*.42*a))));m.userData.c0=m.color.clone();p._capM=m}
+  // la tranche prend la même couleur d'état que la structure : sélection, survol, réponse de quiz
+  const m=p._capM,c=m.color.copy(m.userData.c0);if(p.flash)c.copy(p.flash>0?GREEN:RED);else if((p===S.sel||S.multi.has(p))&&!p.lmOn)c.lerp(Q.on&&p.sys.id==='nerfs'?TYC:GOLD,.9).multiplyScalar(1.2);else if(p.pqT)c.lerp(TYC,.85);else if(p.pqDone)c.lerp(GREEN,.55);else if(p===S.hov)c.lerp(WHITEISH,.22);return m}
 function rebuildCaps(){capsDirty=false;for(const p of parts)p.capped=false;for(const c of capG.children.slice())capG.remove(c);if(!clip.on)return;
   const n=clip.plane.normal,q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n),c=new THREE.Vector3(),sz=new THREE.Vector3();let ro=10;
   for(const p of parts){if(!p.sys.on||p.hidden||p.ghost||p.ins||p.sys.id==='regions')continue;const bb=pbox(p);if(!clip.plane.intersectsBox(bb))continue;
